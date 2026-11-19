@@ -52,6 +52,10 @@ import '../../sitio/ideas-info/config.ts';
 import '../../sitio/ideas-info/parserTitulos.js';
 import '../../sitio/ideas-info/scraper.js';
 
+import '../../sitio/sites-histologia/config.ts';
+import '../../sitio/sites-histologia/parserTitulos.js';
+import '../../sitio/sites-histologia/scraper.js';
+
 // Núcleo compartido.
 import '../../core/backend/bunClient.ts';
 // Composición: acá se instancian y se publican los globals de los módulos ya desacoplados

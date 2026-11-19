@@ -1,6 +1,11 @@
 /**
- * PUERTO DE SITIO (V1.12.0)
+ * PUERTO DE SITIO (V1.13.0)
  * ==========================================================================
+ * CHANGELOG v1.13.0:
+ * - [HISTOLOGÍA UNLP] Miembro nuevo `completarEscaneo?(resultado, signal?)` (opcional):
+ *   segunda etapa del escaneo que corre en el popup antes de pintar la lista. El puerto pasa
+ *   de 22 a 23 miembros.
+ *
  * CHANGELOG v1.12.0:
  * - [TEXTO OFERTA TODOS] Miembro nuevo `readonly textoOfertaTodos?: string;` (opcional):
  *   descripción en texto plano (`\n` para saltos de línea) de la card de oferta de escanear todos (RN-29).
@@ -320,6 +325,16 @@ export interface PuertoSitio {
    * Si no se define, el popup usa el texto por defecto (Classroom).
    */
   readonly textoOfertaTodos?: string;
+
+  /**
+   * [HISTOLOGÍA UNLP] Segunda etapa del escaneo, **opcional**. El popup la llama con el
+   * resultado que devolvió la pestaña, **antes** de pintar la lista, para completar lo que la
+   * pestaña no puede leer (en Histología, los títulos reales de los cortes: histologyguide.com
+   * no manda CORS y sólo la extensión, con permiso de host, lo lee). Corre en el POPUP.
+   * Devuelve el resultado completado; ante cualquier fallo conserva lo que ya traía y nunca
+   * rechaza. Un portal que no la declara no cambia en nada.
+   */
+  completarEscaneo?(resultado: ResultadoEscaneo, signal?: AbortSignal): Promise<ResultadoEscaneo>;
 
   /**
    * [CANCELAR ESCANEO] `true` si el escaneo inyectado atiende `cancelar_escaneo`

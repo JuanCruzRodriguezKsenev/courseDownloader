@@ -82,6 +82,12 @@ const globalesDelProyecto = {
   ScraperIdeasInfo: "readonly",
   ParserTitulosIdeasInfo: "readonly",
   DescargarAdjuntoIdeasInfo: "readonly",
+
+  // Portal 9: Histología UNLP (microfotografías).
+  SitioSitesHistologia: "readonly",
+  ScraperSitesHistologia: "readonly",
+  ParserTitulosSitesHistologia: "readonly",
+  DescargarAdjuntoSitesHistologia: "readonly",
 };
 
 module.exports = [

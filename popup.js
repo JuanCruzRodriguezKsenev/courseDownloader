@@ -1917,6 +1917,15 @@ export function iniciarPopup({ appState, conexion, mensajeria, utils, backend, s
               return;
             }
 
+            // [HISTOLOGÍA UNLP] Segunda etapa opcional: el portal completa lo que su pestaña no
+            // puede leer (títulos de histologyguide.com, que no manda CORS). Corre ANTES de pintar
+            // y nunca rechaza (si falla deja lo que ya traía). Un portal que no la declara no
+            // pasa por acá. El loader sigue visible mientras tanto; el tope lo pone el portal.
+            if (typeof portal.completarEscaneo === "function" && resultado.enlaces?.length) {
+              await portal.completarEscaneo(resultado);
+              if (fueAbandonado()) return;
+            }
+
             adjuntosSinResolverUltimoEscaneo = resultado.adjuntosSinResolver || 0;
 
             const enlaces = resultado.enlaces;

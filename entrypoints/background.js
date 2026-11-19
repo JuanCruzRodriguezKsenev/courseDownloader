@@ -63,6 +63,10 @@ import '../sitio/ideas-info/config.ts';
 import '../sitio/ideas-info/parserTitulos.js';
 import '../sitio/ideas-info/descargarAdjunto.js';
 
+import '../sitio/sites-histologia/config.ts';
+import '../sitio/sites-histologia/parserTitulos.js';
+import '../sitio/sites-histologia/descargarAdjunto.js';
+
 import BunClient from '../core/backend/bunClient.ts';
 import { aplicarEvento, esRecorridoTodos } from '../core/estado/recorridoTodos.ts';
 // [MULTISITIO CORTE 8] Acá se importaba `sitioAsumido`: el SW era el último lector del andamio

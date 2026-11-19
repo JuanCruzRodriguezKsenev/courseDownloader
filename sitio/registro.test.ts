@@ -8,6 +8,7 @@ import { SitioSitesMatec } from "./sites-matec/config";
 import { SitioMoodleAsignaturas } from "./moodle-asignaturas/config";
 import { SitioMoodleIngenieria } from "./moodle-ingenieria/config";
 import { SitioIdeasInfo } from "./ideas-info/config";
+import { SitioSitesHistologia } from "./sites-histologia/config";
 
 /**
  * Tests del registro de sitios (multi-sitio, corte 2; ampliado en el corte 7, classroom-corte-1 y plan 14-B).
@@ -30,6 +31,7 @@ describe("Sitios.obtener (por id, como viene de un ítem persistido)", () => {
     expect(Sitios.obtener("moodle-asignaturas")).toBe(SitioMoodleAsignaturas);
     expect(Sitios.obtener("moodle-ingenieria")).toBe(SitioMoodleIngenieria);
     expect(Sitios.obtener("ideas-info")).toBe(SitioIdeasInfo);
+    expect(Sitios.obtener("sites-histologia")).toBe(SitioSitesHistologia);
   });
 
   it("un id desconocido devuelve undefined y NO cae al portal por defecto", () => {
@@ -122,6 +124,20 @@ describe("Sitios.resolverPorUrl (para la pestaña activa)", () => {
     ).toBe(SitioIdeasInfo);
   });
 
+  it("reconoce Histología UNLP en cualquier página de la cátedra y no pisa a Mate C", () => {
+    expect(
+      Sitios.resolverPorUrl("https://sites.google.com/view/catedrahistologia/ciclo2026/microfotografias")
+    ).toBe(SitioSitesHistologia);
+    expect(
+      Sitios.resolverPorUrl("https://sites.google.com/view/catedrahistologia/ciclo2026/parciales")
+    ).toBe(SitioSitesHistologia);
+    expect(
+      Sitios.resolverPorUrl("https://sites.google.com/ing.unlp.edu.ar/matec/teorias")
+    ).toBe(SitioSitesMatec);
+    expect(SitioSitesMatec.esPaginaDelSitio("https://sites.google.com/view/catedrahistologia")).toBe(false);
+    expect(SitioSitesHistologia.esPaginaDelSitio("https://sites.google.com/ing.unlp.edu.ar/matec")).toBe(false);
+  });
+
   it("una URL ajena no resuelve a ningún portal", () => {
     expect(Sitios.resolverPorUrl("https://www.google.com/")).toBeUndefined();
   });
@@ -164,6 +180,7 @@ describe("Sitios.resolverPorUrl (para la pestaña activa)", () => {
       "https://asignaturas.ing.unlp.edu.ar/my/",
       "https://ideas.info.unlp.edu.ar/home",
       "https://ideas.info.unlp.edu.ar/conceptos-de-bases-de-datos-1/Contents/Material/View/Show?courseTool",
+      "https://sites.google.com/view/catedrahistologia/ciclo2026/microfotografias",
     ];
     for (const url of urls) {
       const reclaman = Sitios.todos().filter((s) => s.esPaginaDelSitio(url));
@@ -375,6 +392,7 @@ describe("topeEscaneoMs: el techo del escaneo es una medición, no un default", 
     expect(SitioSitesMatec.destinoPorIndice).toBe(true);
     expect(SitioMoodleAsignaturas.destinoPorIndice).toBe(true);
     expect(SitioMoodleIngenieria.destinoPorIndice).toBe(true);
+    expect(SitioSitesHistologia.destinoPorIndice).toBe(true);
     expect(SitioRamonNet.destinoPorIndice).toBeUndefined();
     expect(SitioAnatomyByChris.destinoPorIndice).toBeUndefined();
   });

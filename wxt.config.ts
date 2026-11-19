@@ -67,6 +67,13 @@ export default defineConfig({
       'https://*.asignaturas.ing.unlp.edu.ar/*',
       // --- Portal 8: IDEAS (LIDI, UNLP) ---
       'https://ideas.info.unlp.edu.ar/*',
+      // --- Portal 9: Histología UNLP (microfotografías) ---
+      // histologyguide.com no manda CORS: sólo se lee con permiso de host (RN-14).
+      // UdelaR e histomap quedan fuera a propósito: sus títulos no se leen (RN-7).
+      'https://sites.google.com/view/catedrahistologia',
+      'https://sites.google.com/view/catedrahistologia/*',
+      'https://histologyguide.com/*',
+      'https://www.histologyguide.com/*',
       // --- Backend local ---
       'http://localhost:3001/*',
     ],
