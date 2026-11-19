@@ -1,0 +1,19 @@
+---
+name: project-histologia-unlp-plan41
+description: Plan 41 (portal Histología UNLP, imagen + ficha por corte) escrito 2026-11-19; decisiones de Juan, mediciones y qué falta
+metadata:
+  type: project
+---
+
+Plan 41 + spec `Specs/histologia-unlp/` (aprobada) escritos el 2026-11-19; rama `histologia-unlp` creada desde `main` (sin commits). Va a `obra`.
+
+- Origen: informe de `researcher` (bandeja, estado pendiente) sobre el Google Sites de la cátedra de Histología de Medicina UNLP. Juan pidió bajar las **imágenes con título** para su bóveda y flashcards.
+- Hallazgo clave: los 75 enlaces son visores Zoomify (`.zif` de hasta 509 MB, TIFF piramidal con mosaicos JPEG, se lee por rango). Juan decidió **no bajar el `.zif`**: se baja la miniatura 1280 px que ya está en la página de la cátedra y la alta queda como enlace.
+- Las URLs de esas imágenes (`sites.google.com/sitesv-images-rt/…`) **vencen**: 403 con la página vieja o sin cookies de invitado; 200 con la página recién leída. Por eso el resolutor las relee al bajar.
+- 42 enlaces `slideview`, 24 `galleryview` (el corte sale del arreglo `annotations` y `page`), 6 `gallery` (sin medir), 3 externos (UdelaR ×2, histomap).
+- Destino: Juan eligió asociar una vez en el editor `karla/Histologia` (destino por índice, como Mate C); no toca el backend salvo las dos listas de `backend/destino/portales.js`.
+- Escaneo en dos etapas: la pestaña no puede leer histologyguide.com (sin CORS); el plan propone `completarEscaneo` opcional en el puerto, corrido en el popup.
+- Pendiente de `obra` (§1): M-1 desde el SW, M-4b (`page` 1-based) y `gallery`. Pasos [USUARIO] al final.
+
+**Why:** el final de Medicina era el 30/11 o el 14/12 y esto no llega; es para después.
+**How to apply:** al abrir la ronda siguiente leer el informe de `obra` (`Informes/41 - …`) y sus hallazgos; no volver a medir lo ya medido.

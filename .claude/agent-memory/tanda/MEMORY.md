@@ -36,3 +36,4 @@
 - [Descargas sólo en prueba](feedback_descargas_solo_en_prueba.md) — backend de prueba con HOME=home-prueba; nunca la Bóveda real
 - [Bóveda: sólo lo del proyecto](feedback_boveda_solo_lo_del_proyecto.md) — nunca git add -A en ~/Boveda; commitear rutas del proyecto
 - [Plan 39 última descarga](project_ultima_descarga_plan39.md) — cerrado 2026-10-14; encargo a bibliotecario; config restaurada; lección del índice copiado
+- [Plan 41 Histología UNLP](project_histologia_unlp_plan41.md) — spec+plan listos 2026-11-19; imagen 1280 px + ficha .md por corte, alta como enlace; rama histologia-unlp
