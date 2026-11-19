@@ -4,6 +4,7 @@ import os from "node:os";
 import { sanitizarNombreArchivo } from "../utils.js";
 import { DESTINOS } from "../../core/destino/carpetas.ts";
 import { RAIZ_FACULTAD } from "./raiz.js";
+import { raicesPorPortal } from "../config.js";
 import { leerIndice, modificarIndice, ErrorIndiceIlegible } from "../destino/indiceServicio.js";
 import { calcularEstado } from "../destino/estado.js";
 import { leerVistos } from "../destino/vistos.js";
@@ -148,6 +149,36 @@ export function obtenerCarpetasExistentes(raiz, materias) {
   return carpetasPorMateria;
 }
 
+/**
+ * Raíz de un portal para el editor (ADR-0022): la propia si `config_usuario.json`
+ * se la fijó (`raices[portal]`), si no la del editor (`opts.raiz`).
+ */
+export function raizDePortalEnEditor(sitio, opts) {
+  return (sitio && raicesPorPortal[sitio]) || opts.raiz;
+}
+
+/** Sitio de una clave de curso `<sitio>:<id>`; sin clave, undefined. */
+function sitioDeClaveCurso(claveCurso) {
+  if (!claveCurso) return undefined;
+  const i = claveCurso.indexOf(":");
+  return i > 0 ? claveCurso.slice(0, i) : undefined;
+}
+
+/** Raíz del editor según el curso activo (`?curso=`). Sin curso, `opts.raiz`. */
+export function raizDeCursoActivo(claveCurso, opts) {
+  return raizDePortalEnEditor(sitioDeClaveCurso(claveCurso), opts);
+}
+
+/** Deja sólo los cursos vistos cuya raíz es la del editor activo. */
+function filtrarVistosDeRaiz(mapaVistos, raizEditor, opts) {
+  const filtrado = new Map();
+  for (const [clave, visto] of mapaVistos.entries()) {
+    const sitio = visto.sitio || "google-classroom";
+    if (raizDePortalEnEditor(sitio, opts) === raizEditor) filtrado.set(clave, visto);
+  }
+  return filtrado;
+}
+
 export function crearManejadorEditor(opts, prefijo = "") {
   const rutaRaiz = `${prefijo}/`;
   const rutaDatos = `${prefijo}/api/datos`;
@@ -193,7 +224,9 @@ export function crearManejadorEditor(opts, prefijo = "") {
       const modoIndice = url.searchParams.get("modo") === "indice";
       if (modoIndice) {
         try {
-          const mapaVistos = leerVistos();
+          const claveCursoActivo = url.searchParams.get("curso") || undefined;
+          const raizEditor = raizDeCursoActivo(claveCursoActivo, opts);
+          const mapaVistos = filtrarVistosDeRaiz(leerVistos(), raizEditor, opts);
           if (!mapaVistos || mapaVistos.size === 0) {
             return Response.json({
               ok: false,
@@ -218,7 +251,7 @@ export function crearManejadorEditor(opts, prefijo = "") {
             }));
 
             const resEstado = await calcularEstado({
-              raiz: opts.raiz,
+              raiz: raizEditor,
               sitio,
               curso: { id, nombre: visto.nombre || "" },
               items,
@@ -242,7 +275,7 @@ export function crearManejadorEditor(opts, prefijo = "") {
 
           let indice;
           try {
-            indice = await leerIndice(opts.raiz);
+            indice = await leerIndice(raizEditor);
           } catch (err) {
             if (err instanceof ErrorIndiceIlegible) {
               return Response.json(
@@ -253,10 +286,9 @@ export function crearManejadorEditor(opts, prefijo = "") {
             throw err;
           }
 
-          const materias = obtenerMaterias(opts.raiz);
-          const docentes = obtenerDocentes(opts.raiz, materias);
-          const carpetasPorMateria = obtenerCarpetasExistentes(opts.raiz, materias);
-          const claveCursoActivo = url.searchParams.get("curso") || undefined;
+          const materias = obtenerMaterias(raizEditor);
+          const docentes = obtenerDocentes(raizEditor, materias);
+          const carpetasPorMateria = obtenerCarpetasExistentes(raizEditor, materias);
           const filas = indiceAFilasEditor({ indice, vistos: mapaVistos, claveCursoActivo, movidos });
 
           const destinos = Array.from(new Set(DESTINOS));
@@ -315,14 +347,16 @@ export function crearManejadorEditor(opts, prefijo = "") {
         try {
           const cuerpo = await req.json();
           const { cursos, temas, archivos } = cuerpo || {};
-          const materias = obtenerMaterias(opts.raiz);
+          const raizEditor = raizDeCursoActivo(url.searchParams.get("curso") || undefined, opts);
+          const vistosDeRaiz = filtrarVistosDeRaiz(leerVistos(), raizEditor, opts);
+          const materias = obtenerMaterias(raizEditor);
 
           let erroresGuardado = null;
-          await modificarIndice(opts.raiz, (indiceActual) => {
+          await modificarIndice(raizEditor, (indiceActual) => {
             const res = filasEditorAIndice({
               indice: indiceActual,
               filas: { cursos: cursos || [], temas: temas || [], archivos: archivos || [] },
-              vistos: leerVistos(),
+              vistos: vistosDeRaiz,
               materiasValidas: materias,
             });
             if (!res.ok) {
