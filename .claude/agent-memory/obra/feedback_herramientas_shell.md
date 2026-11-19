@@ -12,3 +12,4 @@ metadata:
 
 **Why:** costaron reintentos en la ejecución del plan 37.
 **How to apply:** al arrancar cualquier plan de este repo.
+- Medir desde el service worker de la extensión: `playwright-cli -s=<s> open --config=<pw.json con --load-extension del build a medir>` y `run-code` con `page.context().serviceWorkers()[0].evaluate(async () => {...})`. El `pw.json` oficial carga el build del checkout principal: para una rama en worktree, copiá la config con otro `userDataDir` y la ruta del `.output` del worktree.
