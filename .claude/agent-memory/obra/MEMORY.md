@@ -66,3 +66,4 @@
 - [Trampas de shell y herramientas](feedback_herramientas_shell.md) — fish, ugrep sin backreferences, worktree desde main, puerto 3001 ocupado
 - [Choques sin rebote, sufijo _N (Plan 40)](project_choques_sufijo_n_plan40.md) — RN-16b en propuesta, RN-16c renombrar al escribir, ADR-0021; dónde el plan se quedó corto
 - [Histología UNLP, noveno portal (Plan 41)](project_histologia_unlp_plan41.md) — completarEscaneo en el puerto (23), idArchivo de ficha con título, 16 secciones, dónde el plan se quedó corto
+- [Editor sigue la raíz del portal (Plan 42)](project_editor_raiz_por_portal_plan42.md) — raicesPorPortal[sitio] || opts.raiz, filtro de vistos por raíz, ADR-0022; compuerta en 97 archivos / 1463 tests
