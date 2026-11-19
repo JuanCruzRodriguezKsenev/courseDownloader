@@ -24,6 +24,7 @@ import './sites-matec/scraper.js';
 import './moodle-asignaturas/scraper.js';
 import './moodle-ingenieria/scraper.js';
 import './ideas-info/scraper.js';
+import './sites-histologia/scraper.js';
 import { Sitios } from './registro.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -31,6 +32,7 @@ const __dirname = path.dirname(__filename);
 
 const matecSeriesHtml = fs.readFileSync(path.join(__dirname, 'sites-matec/__fixtures__/series.html'), 'utf-8');
 const matecAutoHtml = fs.readFileSync(path.join(__dirname, 'sites-matec/__fixtures__/autoevaluaciones.html'), 'utf-8');
+const histologiaMicroHtml = fs.readFileSync(path.join(__dirname, 'sites-histologia/__fixtures__/microfotografias.html'), 'utf-8');
 const moodleCursoHtml = fs.readFileSync(path.join(__dirname, 'moodle-asignaturas/__fixtures__/curso.html'), 'utf-8');
 const moodleCarpetaHtml = fs.readFileSync(path.join(__dirname, 'moodle-asignaturas/__fixtures__/carpeta.html'), 'utf-8');
 const moodleUrlHtml = fs.readFileSync(path.join(__dirname, 'moodle-asignaturas/__fixtures__/url-intermedia.html'), 'utf-8');
@@ -180,7 +182,7 @@ describe('inyección: la función de escaneo sobrevive a executeScript', () => {
   });
 });
 
-describe('inyección sobre DOM real con fixtures (sites-matec y moodle-asignaturas)', () => {
+describe('inyección sobre DOM real con fixtures (sites-matec, sites-histologia y moodle-asignaturas)', () => {
   it('sites-matec: evalúa escanearListado en ventana JSDOM limpia con fixtures y resuelve enlaces > 0 sin ReferenceError', async () => {
     const sitio = Sitios.obtener('sites-matec');
     expect(sitio).toBeDefined();
@@ -210,6 +212,30 @@ describe('inyección sobre DOM real con fixtures (sites-matec y moodle-asignatur
     expect(res.materia).toBe('Matemática C');
     expect(res.enlaces.length).toBeGreaterThan(0);
     expect(res.enlaces.length).toBe(29);
+  });
+
+  it('sites-histologia: evalúa escanearListado en ventana JSDOM limpia (sin los imports del módulo) y trae los pares .png/.md', async () => {
+    const sitio = Sitios.obtener('sites-histologia');
+    expect(sitio).toBeDefined();
+
+    const dom = new JSDOM('<html><body></body></html>', {
+      url: 'https://sites.google.com/view/catedrahistologia/ciclo2026/parciales',
+      runScripts: 'outside-only',
+    });
+    const ctx = dom.getInternalVMContext();
+    const pedidos = [];
+    ctx.fetch = async (url) => {
+      pedidos.push(String(url));
+      return { ok: true, status: 200, text: async () => histologiaMicroHtml };
+    };
+
+    const fnInyectada = vm.runInContext(`(${sitio.escanearListado.toString()})`, ctx);
+    const res = await fnInyectada();
+    expect(pedidos).toEqual(['https://sites.google.com/view/catedrahistologia/ciclo2026/microfotografias']);
+    expect(res.materia).toBe('Histología');
+    expect(res.aviso).toBeUndefined();
+    expect(res.enlaces).toHaveLength(20);
+    expect(res.enlaces[0].texto).toBe('MH 109 Esophagus.png');
   });
 
   it('moodle-asignaturas: evalúa escanearListado en ventana JSDOM limpia con fixtures y resuelve enlaces > 0 sin ReferenceError', async () => {

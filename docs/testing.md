@@ -30,12 +30,18 @@ agrega `.mp4` a un PDF el archivo queda `… .pdf.mp4`.
 
 | Verificación | Baseline esperado |
 |---|---|
-| `pnpm test` | **91 archivos, 1397 tests**, todo en verde (con `--exclude '.worktrees/**'`) |
+| `pnpm test` | **97 archivos, 1459 tests**, todo en verde (con `--exclude '.worktrees/**'`) |
 | `pnpm run lint` | **0 errores, 0 warnings** |
 | `pnpm exec tsc --noEmit` | sin salida (limpio) |
 | `pnpm run build` | compila a `.output/chrome-mv3/` |
 
-**De dónde sale el 1397** (2026-10-14, plan 40, choques de nombre sin rebote): los 1393 de abajo más **+4** tests, sin archivos nuevos: **+3** en `core/destino/propuesta.test.ts` (AC-15, RN-16b: dos y tres ítems iguales, e ítem fijo en el índice) y **+1** neto en `backend/destino/escritura.test.js` (el test D-7 pasa a dos de AC-16, RN-16c: `_2` y `_3`). En `core/destino/decidir.test.ts` el test de rechazo pasa a «renombrar», sin cambio de cuenta.
+**De dónde sale el 1459** (2026-11-19, plan 41, Histología UNLP): los 1397 de abajo más **+62** tests y **+6 archivos** nuevos, todos en `sitio/sites-histologia/`:
+- **+58** en esa carpeta: `fichaMd.test.js` (13), `descargarAdjunto.test.js` (15), `scraper.test.js` (11), `completarEscaneo.test.js` (9), `config.test.js` (8) y `parserTitulos.test.js` (2).
+- **+1** en `sitio/registro.test.ts` (resolución de la cátedra sin pisar a Mate C).
+- **+3** en `sitio/inyeccion.test.js`: el escaneo en JSDOM limpio (prueba que el scraper es autocontenido) y 2 por iteración de `Sitios.todos()`.
+- `backend/destino/portales.test.js` sólo cambia sus conteos (8→9 y 6→7).
+
+**De dónde salía el 1397** (2026-10-14, plan 40, choques de nombre sin rebote): los 1393 de abajo más **+4** tests, sin archivos nuevos: **+3** en `core/destino/propuesta.test.ts` (AC-15, RN-16b: dos y tres ítems iguales, e ítem fijo en el índice) y **+1** neto en `backend/destino/escritura.test.js` (el test D-7 pasa a dos de AC-16, RN-16c: `_2` y `_3`). En `core/destino/decidir.test.ts` el test de rechazo pasa a «renombrar», sin cambio de cuenta.
 
 **De dónde salía el 1393** (2026-10-14, integración de los planes 35-36 con el 37 y el 38): los 1386 de abajo más **+7** tests del plan 37 (el 38 sólo sumó casos al humo); 91 archivos.
 

@@ -14,6 +14,7 @@ export const PORTALES_VALIDOS = new Set([
   "sites-matec",
   "moodle-ingenieria",
   "ideas-info",
+  "sites-histologia",
 ]);
 
 export const PORTALES_CON_DESTINO_INDICE = new Set([
@@ -23,6 +24,7 @@ export const PORTALES_CON_DESTINO_INDICE = new Set([
   "sites-matec",
   "moodle-ingenieria",
   "ideas-info",
+  "sites-histologia",
 ]);
 
 /**
