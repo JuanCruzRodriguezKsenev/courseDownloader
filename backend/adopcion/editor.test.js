@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import { crearManejadorEditor } from "./editor.js";
+import { raicesPorPortal, establecerRaizDePortal } from "../config.js";
 import { guardarVisto, limpiarVistos } from "../destino/vistos.js";
 import { NOMBRE_INDICE } from "../../core/destino/indice.ts";
 
@@ -407,5 +408,79 @@ describe("backend/adopcion/editor.js (modo=indice y modo TSV)", () => {
     expect(fArch.nombre).toBe("05_renombrado.pdf");
     expect(fArch.carpeta).toBe("Ingenieria/Fisica 2/Practicas");
     expect(fArch.movido).toBe(true);
+  });
+});
+
+describe("backend/adopcion/editor.js — raíz por portal del curso activo (Plan 42, ADR-0022)", () => {
+  let dirFac;
+  let dirHisto;
+  let manejar;
+
+  const pedir = async (ruta, init) => {
+    const req = new Request(`http://127.0.0.1:3002/adopcion/${ruta}`, init);
+    return manejar(req, new URL(req.url));
+  };
+  const visto = (sitio, id) =>
+    guardarVisto({ sitio, curso: { id, nombre: `Curso ${id}` }, items: [{ idArchivo: `${id}_1`, original: "a.pdf", tema: "Tema" }] });
+
+  beforeEach(async () => {
+    limpiarVistos();
+    dirFac = await fs.mkdtemp(path.join(os.tmpdir(), "editor-fac-"));
+    dirHisto = await fs.mkdtemp(path.join(os.tmpdir(), "editor-histo-"));
+    await fs.mkdir(path.join(dirFac, "Ingenieria/Algebra"), { recursive: true });
+    await fs.mkdir(path.join(dirHisto, "karla/Histologia"), { recursive: true });
+    establecerRaizDePortal("sites-histologia", dirHisto);
+    manejar = crearManejadorEditor({ raiz: dirFac, salida: dirFac, puerto: 3002 }, "/adopcion");
+  });
+
+  afterEach(async () => {
+    limpiarVistos();
+    delete raicesPorPortal["sites-histologia"];
+    await fs.rm(dirFac, { recursive: true, force: true }).catch(() => {});
+    await fs.rm(dirHisto, { recursive: true, force: true }).catch(() => {});
+  });
+
+  it("curso de Histología: sólo su curso, materias de su raíz y el POST escribe en su raíz", async () => {
+    visto("sites-histologia", "h1");
+    visto("google-classroom", "c1");
+    const res = await (await pedir("api/datos?modo=indice&curso=sites-histologia:h1")).json();
+    expect(res.cursos.map((c) => c.clave_curso)).toEqual(["sites-histologia:h1"]);
+    expect(res.materias).toEqual(["karla/Histologia"]);
+
+    res.cursos[0].materia = "karla/Histologia";
+    const post = await pedir("api/guardar?modo=indice&curso=sites-histologia:h1", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cursos: res.cursos, temas: res.temas, archivos: res.archivos }),
+    });
+    expect((await post.json()).ok).toBe(true);
+    const idx = JSON.parse(await fs.readFile(path.join(dirHisto, NOMBRE_INDICE), "utf8"));
+    expect(idx.cursos["sites-histologia:h1"].materia).toBe("karla/Histologia");
+    await expect(fs.access(path.join(dirFac, NOMBRE_INDICE))).rejects.toThrow();
+  });
+
+  it("curso de Classroom (sin raíz propia): como antes, sin Histología", async () => {
+    visto("sites-histologia", "h1");
+    visto("google-classroom", "c1");
+    const res = await (await pedir("api/datos?modo=indice&curso=google-classroom:c1")).json();
+    expect(res.cursos.map((c) => c.clave_curso)).toEqual(["google-classroom:c1"]);
+    expect(res.materias).toEqual(["Ingenieria/Algebra"]);
+  });
+
+  it("ningún curso aparece en el editor del otro", async () => {
+    visto("sites-histologia", "h1");
+    visto("google-classroom", "c1");
+    const h = await (await pedir("api/datos?modo=indice&curso=sites-histologia:h1")).json();
+    const c = await (await pedir("api/datos?modo=indice&curso=google-classroom:c1")).json();
+    expect(h.cursos.some((x) => x.clave_curso.startsWith("google-classroom"))).toBe(false);
+    expect(c.cursos.some((x) => x.clave_curso.startsWith("sites-histologia"))).toBe(false);
+  });
+
+  it("sin ?curso= usa opts.raiz", async () => {
+    visto("sites-histologia", "h1");
+    visto("google-classroom", "c1");
+    const res = await (await pedir("api/datos?modo=indice")).json();
+    expect(res.materias).toEqual(["Ingenieria/Algebra"]);
+    expect(res.cursos.map((x) => x.clave_curso)).toEqual(["google-classroom:c1"]);
   });
 });
