@@ -25,6 +25,13 @@ cómo genérico acá, en §Cómo escribir un portal nuevo — el paso a paso.**
 > **Octavo portal (2026-10-13):** IDEAS del LIDI (`ideas.info.unlp.edu.ar`), implementado por curso y
 > con recorrido multicurso desde `/home` (plan 35). El *qué* vive en
 > `~/Boveda/Proyectos/courseDownloader/Specs/ideas-info/spec.md`.
+>
+> **Noveno portal (2026-11-19):** Histología UNLP (`sites.google.com/view/catedrahistologia`), las
+> microfotografías como imagen + ficha (plan 41). Dos lecciones de medir: **(1)** un host sin CORS
+> (`histologyguide.com`) no se lee desde la pestaña del portal sino desde el popup con permiso de host,
+> y eso pide una segunda etapa del escaneo (`PuertoSitio.completarEscaneo`); **(2)** las URL de imagen de
+> Google Sites vencen, así que el adjunto se resuelve al bajar, nunca al escanear. El *qué* vive en
+> `~/Boveda/Proyectos/courseDownloader/Specs/histologia-unlp/spec.md`.
 
 Lo que **no** se pudo verificar y no hay que dar por bueno: todo lo que exige dos portales a la
 vez (la sección Portal del 6c, el criterio `portal` del 6b, y la mitad "el otro portal no se ve
@@ -56,7 +63,7 @@ pesado hecho. **Medido, no supuesto**:
 | `plataforma/` | **No** |
 | `sitio/<portal>/` | Es lo que se escribe por portal — el trabajo esperado |
 
-`PuertoSitio` (`core/puertos/sitio.ts`) ya es un contrato de **22 miembros** que `tsc` hace cumplir
+`PuertoSitio` (`core/puertos/sitio.ts`) ya es un contrato de **23 miembros** que `tsc` hace cumplir
 (**22 desde el 2026-10-10**, tras sumar `instruccionEscaneo`, `topeEscaneoMs`, `claveDeListado?`, `esPortada?`, `escaneoCancelable?`, `sugerenciaFueraDeListado?` y `textoOfertaTodos?`):
 un adaptador incompleto **no compila**. Esa es la red de este proyecto.
 
@@ -424,7 +431,7 @@ exista, hay que mirarlo de verdad:
 ## Lo que NO se toca, y es la prueba de que la re-arquitectura sirvió
 
 La UI entera, `plataforma/` completa, y de `core/` sólo los dos módulos citados. Un portal nuevo
-es: `sitio/<portal>/config.ts` (22 miembros desde el 2026-10-10, con el compilador de árbitro), sus tres hermanos y
+es: `sitio/<portal>/config.ts` (23 miembros desde el 2026-11-19, con el compilador de árbitro), sus tres hermanos y
 su `rules.json`.
 
 **La regla que más fácil se rompe al escribir un adaptador nuevo**: `escanearListado` se inyecta
@@ -628,7 +635,7 @@ hasta que exista un segundo portal—.
 
 **Qué hace falta para el corte 7** (o sea: cómo se suma un portal nuevo) está arriba en este
 mismo doc: §El registro, §El manifest y §Lo que NO se toca. En una línea: `sitio/<portal>/`
-con su `config.ts` (22 miembros desde el 2026-10-10, el compilador de árbitro) y sus tres hermanos, sumarlo al
+con su `config.ts` (23 miembros desde el 2026-11-19, el compilador de árbitro) y sus tres hermanos, sumarlo al
 array de `sitio/registro.ts`, y en `wxt.config.ts` los `host_permissions` + su ruleset dNR.
 **La regla que más fácil se rompe** —`escanearListado` se inyecta serializada y no puede tocar
 ninguna global ni constante propia— no la detecta nada salvo el navegador.

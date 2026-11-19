@@ -507,6 +507,18 @@ que escanea Trabajo en clase y Novedades e inyecta la lectura del DOM), `parserT
 base64 para accesos `.md` con frontmatter de fecha local). No implementa `resolverManifiesto.js` porque no tiene videos HLS (su
 descriptor rechaza esa llamada como red de seguridad).
 
+**Histología UNLP (`sitio/sites-histologia/`, noveno portal, plan 41)** baja las microfotografías de la
+cátedra como **imagen `.png` + ficha `.md` por corte**, sin video. Tiene **cinco** `.js`/`.ts`:
+`scraper.js` (`ScraperSitesHistologia`: `escanearListado`, inyectado en la pestaña, y
+`completarEscaneo`), `descargarAdjunto.js` (`DescargarAdjuntoSitesHistologia`, en el SW), `parserTitulos.js`,
+`fichaMd.js` (núcleo puro que comparten el SW y el popup; se lee el HTML con regex porque el SW no tiene
+`DOMParser`) y `config.ts`. Dos particularidades: **(1)** el escaneo es en **dos etapas** porque
+`histologyguide.com` no manda CORS: la pestaña lee la página de la cátedra y el **popup**, con permiso
+de host, corrige los títulos con el miembro opcional `PuertoSitio.completarEscaneo` (`popup.js` lo llama
+antes de pintar); **(2)** la URL de la imagen **vence**, así que `foto:<n>` vuelve a leer la página al
+bajar (nunca se guarda). La imagen y el `.md` comparten portal, módulo y tipo: **sólo el `texto` con
+extensión** (`.png`/`.md`) las distingue (ADR-0014).
+
 **Cómo resuelve `ResolverManifiesto.resolver`, y por qué es el primer sospechoso cuando una
 descarga trae el video equivocado.** El camino principal **no** parsea el manifiesto: extrae el
 `<iframe>` activo que apunta a `b-cdn.net`/`mediadelivery.net`, le saca el hash UUID y
@@ -595,7 +607,7 @@ El servidor complementario Bun aloja en `backend/destino/` los servicios puros d
 - **`backend/destino/estado.js`**: `calcularEstado({ raiz, sitio, curso, items })`, cálculo de estado contra disco e índice corrigiendo rutas movidas (RN-19).
 - **`backend/destino/escritura.js`**: `validarDestino({ raiz, ruta, nombre, materia })` y `finalizarEnDestino(...)`, gancho `alFinalizar` del acumulador que ejecuta la tabla de decisión (`decidirDespues`) al completar la descarga para escribir, descartar o renombrar (RN-16c): si el destino está ocupado por otro contenido, se guarda con el primer `_N` libre dentro del lock del índice (D-6, ADR-0021).
 - **`backend/destino/vistos.js`**: `guardarVisto`, `leerVistos` y `limpiarVistos`, almacén volátil en memoria para conservar los escaneos recientes de cursos y alimentar el modo índice del editor web (D-2).
-- **`backend/destino/portales.js`**: módulo puro (node-free) dueño de `PORTALES_VALIDOS` (8 portales), `PORTALES_CON_DESTINO_INDICE` (`google-classroom`, `moodle-linti`, `moodle-asignaturas`, `sites-matec`, `moodle-ingenieria`, `ideas-info`) y `resolverRaizDeDestino({ portalId, raices, raizPorDefecto, raizFacultad })` (D-1, D-2).
+- **`backend/destino/portales.js`**: módulo puro (node-free) dueño de `PORTALES_VALIDOS` (9 portales), `PORTALES_CON_DESTINO_INDICE` (`google-classroom`, `moodle-linti`, `moodle-asignaturas`, `sites-matec`, `moodle-ingenieria`, `ideas-info`, `sites-histologia`) y `resolverRaizDeDestino({ portalId, raices, raizPorDefecto, raizFacultad })` (D-1, D-2).
 - **`backend/adopcion/editor.html`**: interfaz web monocroma del editor de adopción servida en `/adopcion/` para configurar materias, temas y archivos; incluye borrador local persistido en `localStorage` con debounce de 500 ms y banner interactivo de restauración ante cambios sin guardar, sin listener `beforeunload` para evitar cuelgues del navegador (Plan 19).
 
 ## Flujo de una descarga, de punta a punta
