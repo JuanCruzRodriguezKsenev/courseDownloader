@@ -41,7 +41,6 @@ export interface PropuestaItem {
 function partirDestinoSugerido(ruta?: string | null): { carpeta: string; nombre: string } | null {
   if (typeof ruta !== "string" || ruta === "") return null;
   if (ruta.startsWith("/") || ruta.startsWith("\\")) return null;
-  // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u001f\u007f]/.test(ruta)) return null;
   const segmentos = ruta.split("/");
   if (segmentos.some((s) => s === "" || s === "." || s === "..")) return null;
