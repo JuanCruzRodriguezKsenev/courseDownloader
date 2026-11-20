@@ -36,4 +36,4 @@
 - [Descargas sólo en prueba](feedback_descargas_solo_en_prueba.md) — backend de prueba con HOME=home-prueba; nunca la Bóveda real
 - [Bóveda: sólo lo del proyecto](feedback_boveda_solo_lo_del_proyecto.md) — nunca git add -A en ~/Boveda; commitear rutas del proyecto
 - [Plan 39 última descarga](project_ultima_descarga_plan39.md) — cerrado 2026-10-14; encargo a bibliotecario; config restaurada; lección del índice copiado
-- [Plan 41 Histología UNLP](project_histologia_unlp_plan41.md) — mergeado (ficha por corte); la revisión «un .md por sección» falta como plan delta 43
+- [Plan 41 Histología UNLP](project_histologia_unlp_plan41.md) — mergeado (ficha por corte); plan 43 (ficha por sección) escrito, rama histologia-ficha-por-seccion; id seccion: con sólo títulos
