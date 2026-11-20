@@ -1,6 +1,12 @@
 /**
- * ADAPTADOR DE SITIO — HISTOLOGÍA UNLP: SCRAPER (V1.1.0)
+ * ADAPTADOR DE SITIO — HISTOLOGÍA UNLP: SCRAPER (V1.2.0)
  * ==========================================================================
+ * CHANGELOG v1.2.0:
+ * - [HISTOLOGÍA UNLP] Plan 44: `completarEscaneo` lee también el `<h1>` de cada página `slideview`
+ *   (RN-5, `corregirTitulos`), deja los nombres literales del sitio (`nombreSeguro`, sale
+ *   `limpiarTituloCorte`), aplica el sufijo de repetidos sobre TODAS las fotos (RN-10 global) y
+ *   propone la ruta de cada ítem en `destinoSugerido`: `Microfotografías/NN <sección>/imágenes/…`
+ *   para las fotos y `Microfotografías/NN <sección>/<sección>.md` para la ficha (RN-8, RN-17).
  * CHANGELOG v1.1.0:
  * - [HISTOLOGÍA UNLP] Plan 43: una ficha `.md` por SECCIÓN. `escanearListado` emite una imagen por
  *   corte y, al final, una ficha por sección con cortes (`seccion:<sección>:<n>:<título>…`).
@@ -18,10 +24,14 @@
  */
 
 import {
+  SUBCARPETA_IMAGENES,
   armarIdSeccion,
+  carpetaDeSeccion,
   esHistologyGuide,
+  extraerDatosSlideview,
   extraerGaleria,
   indiceDeGaleria,
+  nombreSeguro,
   titulosConSufijo,
 } from "./fichaMd.js";
 
@@ -194,18 +204,14 @@ async function escanearListado() {
 const LIMITE_PARALELO = 6;
 const TOPE_MS = 60000;
 
-function limpiarTituloCorte(t) {
-  return String(t || "").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim();
-}
-
 /**
- * Segunda etapa del escaneo (RN-5, RN-10, RN-15): reemplaza el título provisional de los cortes de
- * `galleryview`/`gallery` por el real, leyendo cada página de capítulo UNA vez (son ~9, no 24)
- * con 6 pedidos en paralelo y un tope de 60 s; después aplica el sufijo de repetidos por sección
+ * Segunda etapa del escaneo (RN-5, RN-9, RN-10, RN-15): corrige el título provisional de los cortes
+ * leyendo cada página de capítulo (`galleryview`/`gallery`) y cada página `slideview` UNA vez (6 pedidos
+ * en paralelo, tope de 60 s); después, sin importar si eso salió bien, deja los nombres literales con
+ * el sufijo de repetidos global, numera las secciones, propone la ruta de cada ítem (`destinoSugerido`)
  * y reescribe el id de cada ficha con los títulos finales. Corre en el popup, que con
- * `histologyguide.com` en `host_permissions` sí puede leerlo. **Nunca rechaza**: lo que falla
- * queda con el título provisional (AC-8, RN-13) y el escaneo sigue. Muta y devuelve el mismo
- * resultado.
+ * `histologyguide.com` en `host_permissions` sí puede leerlo. **Nunca rechaza**: lo que falla queda
+ * con el título provisional (AC-8, RN-13) y el escaneo sigue. Muta y devuelve el mismo resultado.
  *
  * @param {import("../../core/puertos/sitio").ResultadoEscaneo} resultado
  * @param {AbortSignal} [signal]
@@ -215,7 +221,7 @@ async function completarEscaneo(resultado, signal) {
     const enlaces = resultado?.enlaces;
     if (!Array.isArray(enlaces)) return resultado;
     try {
-      await corregirTitulosDeGaleria(enlaces, signal);
+      await corregirTitulos(enlaces, signal);
     } catch {
       /* título provisional (RN-13) */
     }
@@ -226,9 +232,10 @@ async function completarEscaneo(resultado, signal) {
   return resultado;
 }
 
-async function corregirTitulosDeGaleria(enlaces, signal) {
-  // Un trabajo por corte de galería, agrupado por la página de capítulo.
+async function corregirTitulos(enlaces, signal) {
+  // Un trabajo por página: cada capítulo de galería (varias fotos) y cada `slideview` (una foto o más).
   const porCapitulo = new Map();
+  const porSlideview = new Map();
   for (const foto of enlaces) {
     if (!/^foto:\d+$/.test(foto.idArchivo || "") || !esHistologyGuide(foto.href)) continue;
     let u;
@@ -237,33 +244,50 @@ async function corregirTitulosDeGaleria(enlaces, signal) {
     } catch {
       continue;
     }
-    if (!/^\/(galleryview|gallery)\//.test(u.pathname)) continue;
-    const clave = `https://histologyguide.com${u.pathname}`;
-    if (!porCapitulo.has(clave)) porCapitulo.set(clave, []);
-    porCapitulo.get(clave).push(foto);
+    const url = `https://histologyguide.com${u.pathname}`;
+    const grupo = /^\/(galleryview|gallery)\//.test(u.pathname)
+      ? porCapitulo
+      : /^\/slideview\//.test(u.pathname)
+        ? porSlideview
+        : null;
+    if (!grupo) continue;
+    if (!grupo.has(url)) grupo.set(url, []);
+    grupo.get(url).push(foto);
   }
-  if (porCapitulo.size === 0) return;
+  if (porCapitulo.size + porSlideview.size === 0) return;
+
+  const trabajos = [
+    ...[...porCapitulo].map(([url, fotos]) => async (sig) => {
+      const resp = await fetch(url, { signal: sig });
+      if (!resp.ok) return;
+      const { anotaciones, titulos } = extraerGaleria(await resp.text());
+      for (const foto of fotos) {
+        const i = indiceDeGaleria(foto.href, anotaciones.length);
+        const titulo = nombreSeguro(titulos[i]);
+        if (!titulo || !anotaciones[i]) continue;
+        foto.texto = `${titulo}.png`;
+      }
+    }),
+    ...[...porSlideview].map(([url, fotos]) => async (sig) => {
+      const resp = await fetch(url, { signal: sig });
+      if (!resp.ok) return;
+      const titulo = nombreSeguro(extraerDatosSlideview(await resp.text()).titulo);
+      if (!titulo) return;
+      for (const foto of fotos) foto.texto = `${titulo}.png`;
+    }),
+  ];
 
   const limite = new AbortController();
   const temporizador = setTimeout(() => limite.abort(), TOPE_MS);
   const alAbortar = () => limite.abort();
   signal?.addEventListener("abort", alAbortar);
 
-  const capitulos = [...porCapitulo.keys()];
   let siguiente = 0;
   const trabajador = async () => {
-    while (siguiente < capitulos.length && !limite.signal.aborted) {
-      const url = capitulos[siguiente++];
+    while (siguiente < trabajos.length && !limite.signal.aborted) {
+      const trabajo = trabajos[siguiente++];
       try {
-        const resp = await fetch(url, { signal: limite.signal });
-        if (!resp.ok) continue;
-        const { anotaciones, titulos } = extraerGaleria(await resp.text());
-        for (const foto of porCapitulo.get(url)) {
-          const i = indiceDeGaleria(foto.href, anotaciones.length);
-          const titulo = limpiarTituloCorte(titulos[i]);
-          if (!titulo || !anotaciones[i]) continue;
-          foto.texto = `${titulo}.png`;
-        }
+        await trabajo(limite.signal);
       } catch {
         /* título provisional (RN-13) */
       }
@@ -271,34 +295,43 @@ async function corregirTitulosDeGaleria(enlaces, signal) {
   };
 
   try {
-    await Promise.all(Array.from({ length: Math.min(LIMITE_PARALELO, capitulos.length) }, trabajador));
+    await Promise.all(Array.from({ length: Math.min(LIMITE_PARALELO, trabajos.length) }, trabajador));
   } finally {
     clearTimeout(temporizador);
     signal?.removeEventListener("abort", alAbortar);
   }
 }
 
-// RN-10: por sección (= tema), en orden de página, los títulos repetidos llevan ` 2`, ` 3`…; luego
-// el id de la ficha de esa sección se reescribe con los títulos finales.
+// RN-10 (global): sobre todas las fotos, en orden de página, los títulos repetidos llevan ` 2`, ` 3`…
+// RN-9, RN-17: las secciones se numeran por el orden de sus fichas y cada ítem propone su ruta.
 function aplicarSufijosYFichas(enlaces) {
-  const porTema = new Map();
-  for (const e of enlaces) {
-    if (!/^foto:\d+$/.test(e.idArchivo || "")) continue;
-    if (!porTema.has(e.tema)) porTema.set(e.tema, []);
-    porTema.get(e.tema).push(e);
+  const fotos = enlaces.filter((e) => /^foto:\d+$/.test(e.idArchivo || ""));
+  const finales = titulosConSufijo(
+    fotos.map((f) => nombreSeguro(String(f.texto || "").replace(/\.png$/i, "")) || String(f.idArchivo))
+  );
+  const final = new Map(fotos.map((f, i) => [f, finales[i]]));
+
+  const fichas = enlaces.filter((e) => String(e.idArchivo || "").startsWith("seccion:"));
+  const carpetaDe = new Map();
+  fichas.forEach((ficha, i) => {
+    const seccion = nombreSeguro(ficha.tema) || `Sección ${i + 1}`;
+    carpetaDe.set(ficha.tema, { seccion, carpeta: carpetaDeSeccion(i + 1, seccion) });
+  });
+
+  for (const f of fotos) {
+    f.texto = `${final.get(f)}.png`;
+    const c = carpetaDe.get(f.tema);
+    if (c) f.destinoSugerido = `${c.carpeta}/${SUBCARPETA_IMAGENES}/${f.texto}`;
   }
-  for (const [tema, fotos] of porTema) {
-    const finales = titulosConSufijo(fotos.map((f) => f.texto.replace(/\.png$/, "")));
-    fotos.forEach((f, i) => {
-      f.texto = `${finales[i]}.png`;
+  for (const ficha of fichas) {
+    const c = carpetaDe.get(ficha.tema);
+    const suyas = fotos.filter((f) => f.tema === ficha.tema);
+    ficha.idArchivo = armarIdSeccion({
+      seccion: ficha.tema,
+      cortes: suyas.map((f) => ({ n: Number(f.idArchivo.slice("foto:".length)), titulo: final.get(f) })),
     });
-    const ficha = enlaces.find((e) => e.tema === tema && String(e.idArchivo || "").startsWith("seccion:"));
-    if (ficha) {
-      ficha.idArchivo = armarIdSeccion({
-        seccion: tema,
-        cortes: fotos.map((f, i) => ({ n: Number(f.idArchivo.slice("foto:".length)), titulo: finales[i] })),
-      });
-    }
+    ficha.texto = `${c.seccion}.md`;
+    ficha.destinoSugerido = `${c.carpeta}/${c.seccion}.md`;
   }
 }
 
