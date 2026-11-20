@@ -159,6 +159,14 @@ export interface EnlaceListado {
   tema?: string;
 
   /**
+   * [PLAN 44 / RN-8, RN-17] Ruta propuesta por el portal, relativa a la materia y con el nombre de archivo
+   * (`"Microfotografías/01 Tejido epitelial/imágenes/MH 109 Esophagus.png"`). Opcional: sólo la llena un portal
+   * con destino por índice que conoce su propia estructura (Histología). Gana sobre `temas` y sobre
+   * `proponerNombre`; pierde frente a lo puesto a mano (`carpetas`, `nombres`) y frente a lo ya fijado en el índice.
+   */
+  destinoSugerido?: string;
+
+  /**
    * [PLAN 12 / RN-32] Marca si este enlace corresponde a una videollamada sincrónica (Meet, Zoom, Teams, Webex, Jitsi).
    * Sólo lo produce Classroom para fijarlas al tope del curso con aviso visual y permitir su omisión en adopción.
    */
