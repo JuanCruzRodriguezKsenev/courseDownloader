@@ -15,5 +15,9 @@ Plan 41 + spec `Specs/histologia-unlp/` (aprobada) escritos el 2026-11-19; rama 
 - Escaneo en dos etapas: la pestaña no puede leer histologyguide.com (sin CORS); el plan propone `completarEscaneo` opcional en el puerto, corrido en el popup.
 - Pendiente de `obra` (§1): M-1 desde el SW, M-4b (`page` 1-based) y `gallery`. Pasos [USUARIO] al final.
 
+- **2026-11-19 (2ª ronda):** DOM medido con script en consola: 75 imágenes, 16 secciones (6,6,7,8,5,4,3,2,2,4,6,5,3,5,4,5), títulos de sección = texto suelto, imágenes sin alt. Juan pidió **un .md por sección** (todos los cortes de la sección, marcados o no); spec RN-3/6/8/10 y plan reescritos, commit bóveda a874d91. Nuevos MEDIR: M-6 títulos repetidos en sección, M-7 imagen de 120 px (Sangre).
+
+- **2026-11-19 21:25:** la versión vieja (ficha por corte) ya estaba **mergeada** (22a289e, 15:25) cuando se reescribió el plan; la revisión «un .md por sección» **no la ejecutó nadie**. Hay que convertirla en un plan delta nuevo (43) sobre `main`, rama nueva; no se reusa `histologia-unlp`.
+
 **Why:** el final de Medicina era el 30/11 o el 14/12 y esto no llega; es para después.
 **How to apply:** al abrir la ronda siguiente leer el informe de `obra` (`Informes/41 - …`) y sus hallazgos; no volver a medir lo ya medido.
