@@ -214,7 +214,7 @@ describe('inyección sobre DOM real con fixtures (sites-matec, sites-histologia 
     expect(res.enlaces.length).toBe(29);
   });
 
-  it('sites-histologia: evalúa escanearListado en ventana JSDOM limpia (sin los imports del módulo) y trae los pares .png/.md', async () => {
+  it('sites-histologia: evalúa escanearListado en ventana JSDOM limpia (sin los imports del módulo) y trae las imágenes .png y una ficha .md por sección', async () => {
     const sitio = Sitios.obtener('sites-histologia');
     expect(sitio).toBeDefined();
 
@@ -234,7 +234,7 @@ describe('inyección sobre DOM real con fixtures (sites-matec, sites-histologia 
     expect(pedidos).toEqual(['https://sites.google.com/view/catedrahistologia/ciclo2026/microfotografias']);
     expect(res.materia).toBe('Histología');
     expect(res.aviso).toBeUndefined();
-    expect(res.enlaces).toHaveLength(20);
+    expect(res.enlaces).toHaveLength(13);
     expect(res.enlaces[0].texto).toBe('MH 109 Esophagus.png');
   });
 

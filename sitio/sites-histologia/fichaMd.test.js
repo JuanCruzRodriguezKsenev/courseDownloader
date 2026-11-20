@@ -6,16 +6,17 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   FUENTE_FICHA,
-  armarFichaMd,
-  armarIdFicha,
+  armarIdSeccion,
+  armarSeccionMd,
   decodificarEntidades,
   esHistologyGuide,
   extraerDatosSlideview,
   extraerGaleria,
   indiceDeGaleria,
-  leerIdFicha,
+  leerIdSeccion,
   markdownADataUri,
   textoPlano,
+  titulosConSufijo,
   urlDeAnotacion,
 } from "./fichaMd.js";
 
@@ -76,19 +77,28 @@ describe("extraerGaleria / indiceDeGaleria", () => {
   });
 });
 
-describe("armarFichaMd", () => {
-  const base = {
-    titulo: "MH 109 Esophagus",
-    seccion: "Tejido epitelial",
-    enlace: "https://histologyguide.com/slideview/MH-109-esophagus/14-slide-1.html?x=20504&y=12614&z=25.000",
-    tejido: "Esophagus (human)",
-    tincion: "Hematoxylin & Eosin",
-    descripcion: "Un tubo muscular.",
-    fecha: "2026-11-19",
-  };
+describe("titulosConSufijo (RN-10)", () => {
+  it("sin repetidos no cambia nada", () => {
+    expect(titulosConSufijo(["A", "B", "C"])).toEqual(["A", "B", "C"]);
+  });
+  it("el primero queda y los siguientes llevan 2, 3…", () => {
+    expect(titulosConSufijo(["A", "A", "B", "A"])).toEqual(["A", "A 2", "B", "A 3"]);
+  });
+  it("no distingue mayúsculas", () => {
+    expect(titulosConSufijo(["MH 1", "mh 1"])).toEqual(["MH 1", "mh 1 2"]);
+  });
+});
 
-  it("frontmatter, título, campos, enlace con x,y,z, imagen incrustada y fuente", () => {
-    expect(armarFichaMd(base)).toBe(
+describe("armarSeccionMd", () => {
+  const enlace = "https://histologyguide.com/slideview/MH-109-esophagus/14-slide-1.html?x=20504&y=12614&z=25.000";
+  const cortes = [
+    { titulo: "MH 109 Esophagus", enlace, tejido: "Esophagus (human)", tincion: "Hematoxylin & Eosin", descripcion: "Un tubo muscular." },
+    { titulo: "cerebrocoronal_nissl", enlace: "https://microscopiovirtual.fmed.edu.uy/a", tejido: "", tincion: "", descripcion: "" },
+    { titulo: "Sin enlace", enlace: "", tejido: "", tincion: "", descripcion: "" },
+  ];
+
+  it("frontmatter, un bloque por corte, líneas vacías omitidas y fuente", () => {
+    expect(armarSeccionMd({ seccion: "Tejido epitelial", cortes, fecha: "2026-11-19" })).toBe(
       [
         "---",
         "tipo: acceso",
@@ -96,16 +106,27 @@ describe("armarFichaMd", () => {
         "proyecto: Histología",
         "---",
         "",
-        "# MH 109 Esophagus",
+        "# Tejido epitelial",
         "",
-        "- **Sección:** Tejido epitelial",
+        "## MH 109 Esophagus",
+        "",
         "- **Tejido:** Esophagus (human)",
         "- **Tinción:** Hematoxylin & Eosin",
-        "- **Alta definición:** https://histologyguide.com/slideview/MH-109-esophagus/14-slide-1.html?x=20504&y=12614&z=25.000",
+        `- **Alta definición:** ${enlace}`,
         "",
         "![[MH 109 Esophagus.png]]",
         "",
         "Un tubo muscular.",
+        "",
+        "## cerebrocoronal_nissl",
+        "",
+        "- **Alta definición:** https://microscopiovirtual.fmed.edu.uy/a",
+        "",
+        "![[cerebrocoronal_nissl.png]]",
+        "",
+        "## Sin enlace",
+        "",
+        "![[Sin enlace.png]]",
         "",
         "---",
         `Fuente: ${FUENTE_FICHA}`,
@@ -114,39 +135,35 @@ describe("armarFichaMd", () => {
     );
   });
 
-  it("sin tejido, tinción ni descripción se omiten (RN-7)", () => {
-    const md = armarFichaMd({ ...base, tejido: "", tincion: "", descripcion: "" });
-    expect(md).not.toContain("Tejido:");
-    expect(md).not.toContain("Tinción:");
-    expect(md).toContain("- **Alta definición:**");
-    expect(md).toContain("![[MH 109 Esophagus.png]]");
-    expect(md).toContain("Fuente:");
-  });
-
   it("la data: URI decodifica de vuelta al mismo texto UTF-8", () => {
-    const md = armarFichaMd(base);
+    const md = armarSeccionMd({ seccion: "Sección ñ", cortes, fecha: "2026-11-19" });
     const uri = markdownADataUri(md);
     expect(uri.startsWith("data:text/markdown;charset=utf-8;base64,")).toBe(true);
     expect(Buffer.from(uri.split(",")[1], "base64").toString("utf-8")).toBe(md);
   });
 });
 
-describe("id de ficha", () => {
-  it("ida y vuelta, con `:` y caracteres raros en cada campo", () => {
+describe("id de sección", () => {
+  it("ida y vuelta, con `:` y caracteres raros", () => {
     const campos = {
-      n: 7,
-      enlace: "https://histologyguide.com/gallery/03.html?page=11&p=1:2",
-      titulo: "MH 091: Thick Skin",
-      seccion: "Glándulas anexas",
-      urlDatos: "https://histologyguide.com/slideview/x/y.html",
+      seccion: "Glándulas: anexas",
+      cortes: [
+        { n: 7, titulo: "MH 091: Thick Skin" },
+        { n: 12, titulo: "Corte ñ 2" },
+      ],
     };
-    expect(leerIdFicha(armarIdFicha(campos))).toEqual(campos);
+    const id = armarIdSeccion(campos);
+    expect(id.startsWith("seccion:")).toBe(true);
+    expect(leerIdSeccion(id)).toEqual(campos);
   });
 
   it("un id ajeno o malformado da null", () => {
-    expect(leerIdFicha("foto:3")).toBe(null);
-    expect(leerIdFicha("ficha:1:a")).toBe(null);
-    expect(leerIdFicha(undefined)).toBe(null);
+    expect(leerIdSeccion("foto:3")).toBe(null);
+    expect(leerIdSeccion("ficha:1:a")).toBe(null);
+    expect(leerIdSeccion("seccion:S")).toBe(null);
+    expect(leerIdSeccion("seccion:S:1")).toBe(null);
+    expect(leerIdSeccion("seccion:S:x:t")).toBe(null);
+    expect(leerIdSeccion(undefined)).toBe(null);
   });
 });
 

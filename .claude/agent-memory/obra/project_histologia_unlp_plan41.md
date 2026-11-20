@@ -9,7 +9,7 @@ Portal `sites-histologia` (rama `histologia-unlp`, commits `beee07d` código y `
 
 **Decisiones que el plan no cerraba (y cómo se resolvieron):**
 - `completarEscaneo?` entró al puerto (22→23) y vive dentro de `scraper.js` (`ScraperSitesHistologia.completarEscaneo`), no en un global nuevo; `popup.js` lo llama tras el chequeo de `aviso` y antes de `aplicarEnlacesEscaneados`.
-- El `idArchivo` de la ficha es `ficha:<n>:<enlace>:<título>:<sección>:<urlDatos>` (cada campo con `encodeURIComponent`), **no** `ficha:<enlace>` como decía el plan: el resolutor del SW sólo recibe el `idArchivo` y necesita el título final (corregido por `completarEscaneo`) para el `![[…png]]`. `n` empareja la ficha con su `foto:<n>`.
+- (Superado por el plan 43: la ficha es por sección y su id es `seccion:<sección>:<n1>:<título1>…`, ver [[project-histologia-ficha-por-seccion-plan43]].) El `idArchivo` de la ficha por corte era `ficha:<n>:<enlace>:<título>:<sección>:<urlDatos>`, **no** `ficha:<enlace>` como decía el plan: el resolutor del SW sólo recibe el `idArchivo` y necesita el título final (corregido por `completarEscaneo`) para el `![[…png]]`. `n` empareja la ficha con su `foto:<n>`.
 - El SW no tiene `DOMParser`: el resolutor lee la página con regex (`imagenesConEnlace`) y `fichaMd.js` (puro) se comparte con el popup.
 
 **Where the plan se quedó corto (evidencia para tanda):**

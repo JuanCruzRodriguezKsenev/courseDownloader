@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import ScraperSitesHistologia, { escanearListado } from "./scraper.js";
-import { leerIdFicha } from "./fichaMd.js";
+import { leerIdSeccion } from "./fichaMd.js";
 
 const fx = (n) => fs.readFileSync(path.join(__dirname, "__fixtures__", n), "utf-8");
 const microHtml = fx("microfotografias.html");
@@ -39,18 +39,39 @@ describe("ScraperSitesHistologia.escanearListado", () => {
     );
   });
 
-  it("10 cortes con enlace → 20 ítems (par .png/.md); no aparecen el banner ni el logo (RN-3, AC-1)", async () => {
+  it("10 cortes y 3 secciones → 13 ítems (10 .png + 3 .md); no aparecen el banner ni el logo (RN-3, AC-1)", async () => {
     conPagina(microHtml);
     const r = await escanearListado();
     expect(r.materia).toBe("Histología");
     expect(r.aviso).toBeUndefined();
-    expect(r.enlaces).toHaveLength(20);
+    expect(r.enlaces).toHaveLength(13);
     expect(r.enlaces.filter((e) => e.texto.endsWith(".png"))).toHaveLength(10);
-    expect(r.enlaces.filter((e) => e.texto.endsWith(".md"))).toHaveLength(10);
-    // ni banner ni logo: todo ítem tiene su sección y un enlace externo
+    expect(r.enlaces.filter((e) => e.texto.endsWith(".md"))).toHaveLength(3);
     for (const e of r.enlaces) {
-      expect(e.href).toMatch(/^https?:\/\/(?!sites\.google\.com)/);
+      expect(e.href).toMatch(/^https?:\/\/(?!sites\.google\.com\/(?!view))/);
       expect(e.tema).toBeTruthy();
+    }
+  });
+
+  it("una ficha por sección, con los `n` de sus fotos en orden, al final y en orden de aparición (RN-6)", async () => {
+    conPagina(microHtml);
+    const r = await escanearListado();
+    const fichas = r.enlaces.filter((e) => e.idArchivo.startsWith("seccion:"));
+    expect(fichas.map((f) => f.texto)).toEqual([
+      "Tejido epitelial.md",
+      "Tejido conectivo especializados.md",
+      "Sistema cardiovascular.md",
+    ]);
+    // las fichas van después de todas las imágenes
+    expect(r.enlaces.slice(10).every((e) => e.idArchivo.startsWith("seccion:"))).toBe(true);
+    for (const f of fichas) {
+      const { seccion, cortes } = leerIdSeccion(f.idArchivo);
+      expect(seccion).toBe(f.tema);
+      const fotos = r.enlaces.filter((e) => e.idArchivo.startsWith("foto:") && e.tema === f.tema);
+      expect(cortes.map((c) => c.n)).toEqual(fotos.map((x) => Number(x.idArchivo.slice(5))));
+      expect(cortes.map((c) => c.titulo)).toEqual(fotos.map((x) => x.texto.replace(/\.png$/, "")));
+      expect(f.modulo).toBe(fotos[0].modulo);
+      expect(f.href).toBe("https://sites.google.com/view/catedrahistologia/ciclo2026/microfotografias");
     }
   });
 
@@ -73,57 +94,53 @@ describe("ScraperSitesHistologia.escanearListado", () => {
       expect(e.cursoNombre).toBe("Histología");
       expect(e.tipo).toBe("adjunto");
     }
-    // el orden es el de la página: foto:1 y ficha:1 son el primer corte
+    // el orden es el de la página: foto:1 es el primer corte
     expect(r.enlaces[0].idArchivo).toBe("foto:1");
-    expect(leerIdFicha(r.enlaces[1].idArchivo).n).toBe(1);
+    expect(r.enlaces[1].idArchivo).toBe("foto:2");
   });
 
   it("slideview: título del tramo de la URL, enlace tal cual con x,y,z (AC-2, AC-3, RN-5)", async () => {
     conPagina(microHtml);
     const r = await escanearListado();
-    const [foto, ficha] = r.enlaces;
+    const foto = r.enlaces[0];
     expect(foto.texto).toBe("MH 109 Esophagus.png");
-    expect(ficha.texto).toBe("MH 109 Esophagus.md");
-    expect(ficha.href).toBe("https://histologyguide.com/slideview/MH-109-esophagus/14-slide-1.html");
+    expect(foto.href).toBe("https://histologyguide.com/slideview/MH-109-esophagus/14-slide-1.html");
 
-    const conZona = r.enlaces.find((e) => e.texto === "MH 016x Small Intestine.md");
+    const conZona = r.enlaces.find((e) => e.texto === "MH 016x Small Intestine.png");
     expect(conZona.href).toBe(
       "https://histologyguide.com/slideview/MH-016x-small-intestine/04-slide-1.html?x=20504&y=12614&z=25.000"
     );
-    const f = leerIdFicha(conZona.idArchivo);
-    expect(f.enlace).toBe(conZona.href);
-    expect(f.urlDatos).toBe("https://histologyguide.com/slideview/MH-016x-small-intestine/04-slide-1.html");
   });
 
-  it("gallery/galleryview: título provisional «<Sección> <posición>» y sin página de datos todavía (RN-5)", async () => {
+  it("gallery/galleryview: título provisional «<Sección> <posición>» (RN-5)", async () => {
     conPagina(microHtml);
     const r = await escanearListado();
-    const gal = r.enlaces.find((e) => e.texto.endsWith(".md") && e.href.includes("/gallery/03-connective-tissue"));
-    expect(gal.texto).toBe("Tejido conectivo especializados 4.md");
-    expect(leerIdFicha(gal.idArchivo).urlDatos).toBe("");
-    const gv = r.enlaces.find((e) => e.texto.endsWith(".md") && e.href.includes("/galleryview/09-cardiovascular-system.html?page=4"));
-    expect(gv.texto).toBe("Sistema cardiovascular 7.md");
+    const gal = r.enlaces.find((e) => e.texto.endsWith(".png") && e.href.includes("/gallery/03-connective-tissue"));
+    expect(gal.texto).toBe("Tejido conectivo especializados 4.png");
+    const gv = r.enlaces.find((e) => e.texto.endsWith(".png") && e.href.includes("/galleryview/09-cardiovascular-system.html?page=4"));
+    expect(gv.texto).toBe("Sistema cardiovascular 7.png");
   });
 
-  it("UdelaR e histomap: se emiten igual, con el nombre del archivo y sin datos (RN-7, AC-10)", async () => {
+  it("UdelaR e histomap: se emiten igual, con el nombre del archivo (RN-7, AC-10)", async () => {
     conPagina(microHtml);
     const r = await escanearListado();
-    const udelar = r.enlaces.find((e) => e.texto.endsWith(".md") && e.href.includes("microscopiovirtual.fmed.edu.uy"));
-    expect(udelar.texto).toBe("cerebrocoronal_nissl.md");
-    expect(leerIdFicha(udelar.idArchivo).urlDatos).toBe("");
-    const histomap = r.enlaces.find((e) => e.texto.endsWith(".md") && e.href.includes("histomap.ar"));
-    expect(histomap.texto).toBe("Cerebelo_HE.md");
+    const udelar = r.enlaces.find((e) => e.texto.endsWith(".png") && e.href.includes("microscopiovirtual.fmed.edu.uy"));
+    expect(udelar.texto).toBe("cerebrocoronal_nissl.png");
+    const histomap = r.enlaces.find((e) => e.texto.endsWith(".png") && e.href.includes("histomap.ar"));
+    expect(histomap.texto).toBe("Cerebelo_HE.png");
     expect(histomap.href).toBe("http://www.histomap.ar/histoteca/Cerebelo_HE.htm?x=13334&y=7014&z=7");
   });
 
-  it("títulos repetidos en secciones distintas se mantienen: los resuelve _N (AC-8)", async () => {
+  it("títulos repetidos en secciones distintas: dos .png en módulos distintos y cada ficha los nombra (AC-8)", async () => {
     conPagina(microHtml);
     const r = await escanearListado();
     const rep = r.enlaces.filter((e) => e.texto === "MH 109 Esophagus.png");
     expect(rep).toHaveLength(2);
     expect(new Set(rep.map((e) => e.modulo)).size).toBe(2);
-    // y por el `texto` con extensión la imagen y la ficha no comparten identidad (ADR-0014)
-    expect(r.enlaces.filter((e) => e.texto === "MH 109 Esophagus.md")).toHaveLength(2);
+    for (const foto of rep) {
+      const ficha = r.enlaces.find((e) => e.idArchivo.startsWith("seccion:") && e.tema === foto.tema);
+      expect(leerIdSeccion(ficha.idArchivo).cortes.map((c) => c.titulo)).toContain("MH 109 Esophagus");
+    }
   });
 
   it("A4: sin imágenes con enlace devuelve cero ítems y lo dice", async () => {

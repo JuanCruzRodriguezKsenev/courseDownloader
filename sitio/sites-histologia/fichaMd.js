@@ -1,6 +1,10 @@
 /**
- * ADAPTADOR DE SITIO — HISTOLOGÍA UNLP: NÚCLEO PURO DE LA FICHA (V1.0.0)
+ * ADAPTADOR DE SITIO — HISTOLOGÍA UNLP: NÚCLEO PURO DE LA FICHA (V1.1.0)
  * ==========================================================================
+ * CHANGELOG v1.1.0:
+ * - [HISTOLOGÍA UNLP] Plan 43: una ficha por SECCIÓN, no por corte. Entran `titulosConSufijo`
+ *   (RN-10), `armarIdSeccion`/`leerIdSeccion` y `armarSeccionMd`; salen `armarFichaMd`,
+ *   `armarIdFicha` y `leerIdFicha`.
  * CHANGELOG v1.0.0:
  * - [HISTOLOGÍA UNLP] Nace con el portal (plan 41). Funciones puras, sin red y sin DOM: las
  *   comparten `descargarAdjunto.js` (service worker, que no tiene DOMParser) y `scraper.js`
@@ -119,22 +123,49 @@ export function esHistologyGuide(enlace) {
   }
 }
 
-export function armarFichaMd({ titulo, seccion, enlace, tejido, tincion, descripcion, fecha }) {
-  const lineas = [
-    "---",
-    "tipo: acceso",
-    `revisado: ${fecha}`,
-    "proyecto: Histología",
-    "---",
-    "",
-    `# ${titulo}`,
-    "",
-    `- **Sección:** ${seccion}`,
-  ];
-  if (tejido) lineas.push(`- **Tejido:** ${tejido}`);
-  if (tincion) lineas.push(`- **Tinción:** ${tincion}`);
-  lineas.push(`- **Alta definición:** ${enlace}`, "", `![[${titulo}.png]]`);
-  if (descripcion) lineas.push("", descripcion);
+/**
+ * Títulos repetidos dentro de una sección (RN-10): el primero queda igual y los siguientes
+ * iguales llevan ` 2`, ` 3`… Compara sin distinguir mayúsculas. Un título con sufijo que ya
+ * existe en la lista no se pisa: se sigue contando hasta hallar uno libre.
+ */
+export function titulosConSufijo(titulos) {
+  const clave = (t) => String(t).toLocaleLowerCase("es");
+  const usados = new Set(titulos.map(clave));
+  const cuenta = new Map();
+  const vistos = new Set();
+  return titulos.map((t) => {
+    const k = clave(t);
+    if (!vistos.has(k)) {
+      vistos.add(k);
+      return t;
+    }
+    let n = cuenta.get(k) ?? 1;
+    let candidato;
+    do {
+      n += 1;
+      candidato = `${t} ${n}`;
+    } while (usados.has(clave(candidato)));
+    cuenta.set(k, n);
+    usados.add(clave(candidato));
+    return candidato;
+  });
+}
+
+/**
+ * Ficha de una sección: un `.md` con un bloque `##` por corte. Un campo vacío omite su línea
+ * (RN-7, RN-13); sin `enlace` el bloque sale con título e imagen.
+ */
+export function armarSeccionMd({ seccion, cortes, fecha }) {
+  const lineas = ["---", "tipo: acceso", `revisado: ${fecha}`, "proyecto: Histología", "---", "", `# ${seccion}`];
+  for (const c of cortes) {
+    lineas.push("", `## ${c.titulo}`, "");
+    if (c.tejido) lineas.push(`- **Tejido:** ${c.tejido}`);
+    if (c.tincion) lineas.push(`- **Tinción:** ${c.tincion}`);
+    if (c.enlace) lineas.push(`- **Alta definición:** ${c.enlace}`);
+    if (lineas[lineas.length - 1] !== "") lineas.push("");
+    lineas.push(`![[${c.titulo}.png]]`);
+    if (c.descripcion) lineas.push("", c.descripcion);
+  }
   lineas.push("", "---", `Fuente: ${FUENTE_FICHA}`, "");
   return lineas.join("\n");
 }
@@ -152,23 +183,28 @@ export function markdownADataUri(texto) {
 }
 
 /**
- * idArchivo de la ficha: `ficha:<n>:<enlace>:<título>:<sección>:<urlDatos>`, cada campo con
- * `encodeURIComponent` (los `:` quedan escapados). `n` es la posición del corte en la página y
- * empareja la ficha con su imagen (`foto:<n>`); `urlDatos` es la página `slideview` de donde
- * salen tejido y tinción ("" si no hay: UdelaR, histomap o un destino sin resolver).
+ * idArchivo de la ficha de sección: `seccion:<sección>:<n1>:<título1>[:<n2>:<título2>…]`, cada
+ * campo con `encodeURIComponent` (los `:` quedan escapados). `nK` es la posición global del corte
+ * (la de `foto:<nK>`) y `títuloK` el título final. El enlace y los datos se releen al bajar.
  */
-export function armarIdFicha({ n, enlace, titulo, seccion, urlDatos }) {
-  return ["ficha", String(n), enlace, titulo, seccion, urlDatos || ""]
+export function armarIdSeccion({ seccion, cortes }) {
+  return ["seccion", seccion, ...cortes.flatMap((c) => [String(c.n), c.titulo])]
     .map((c, i) => (i === 0 ? c : encodeURIComponent(c)))
     .join(":");
 }
 
-export function leerIdFicha(idArchivo) {
+export function leerIdSeccion(idArchivo) {
   const partes = String(idArchivo ?? "").split(":");
-  if (partes[0] !== "ficha" || partes.length !== 6) return null;
+  if (partes[0] !== "seccion" || partes.length < 4 || partes.length % 2 !== 0) return null;
   try {
-    const [, n, enlace, titulo, seccion, urlDatos] = partes.map((p, i) => (i < 2 ? p : decodeURIComponent(p)));
-    return { n: Number(n), enlace, titulo, seccion, urlDatos };
+    const [, seccion, ...resto] = partes.map((p, i) => (i === 0 ? p : decodeURIComponent(p)));
+    const cortes = [];
+    for (let i = 0; i < resto.length; i += 2) {
+      const n = Number(resto[i]);
+      if (!Number.isInteger(n) || n < 1 || !resto[i + 1]) return null;
+      cortes.push({ n, titulo: resto[i + 1] });
+    }
+    return { seccion, cortes };
   } catch {
     return null;
   }

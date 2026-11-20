@@ -27,7 +27,7 @@ cómo genérico acá, en §Cómo escribir un portal nuevo — el paso a paso.**
 > `~/Boveda/Proyectos/courseDownloader/Specs/ideas-info/spec.md`.
 >
 > **Noveno portal (2026-11-19):** Histología UNLP (`sites.google.com/view/catedrahistologia`), las
-> microfotografías como imagen + ficha (plan 41). Dos lecciones de medir: **(1)** un host sin CORS
+> microfotografías como imagen por corte + ficha por sección (planes 41 y 43). Dos lecciones de medir: **(1)** un host sin CORS
 > (`histologyguide.com`) no se lee desde la pestaña del portal sino desde el popup con permiso de host,
 > y eso pide una segunda etapa del escaneo (`PuertoSitio.completarEscaneo`); **(2)** las URL de imagen de
 > Google Sites vencen, así que el adjunto se resuelve al bajar, nunca al escanear. El *qué* vive en
