@@ -337,6 +337,8 @@ silencioso, y del mismo tipo que ADR-0010 previene en los datos, pero entrando p
 nombres. Usá `ParserTitulos<Portal>`, `Scraper<Portal>`, `ResolverManifiesto<Portal>` y declaralos
 en `globalesDelProyecto` de `eslint.config.js`, o `no-undef` los marca.
 
+**Un portal con destino por índice que conoce su propia estructura** (Histología: `Microfotografías/NN <tema>/imágenes/…`) puede llenar `EnlaceListado.destinoSugerido` (plan 44): la ruta relativa a la materia, con el nombre de archivo. Es opcional; gana sobre `temas` y sobre `proponerNombre`, y pierde frente a lo puesto a mano o ya fijado en el índice (`core/destino/propuesta.ts`). Los demás portales no lo mandan y no cambian.
+
 **⚠️ Y una pregunta que hay que hacerse ANTES de creer que este corte no toca `core/`: ¿cómo se
 autentica el portal?** Hay tres casos:
 1. Si resuelve con la **cookie de sesión** del navegador en las llamadas de video (Ramón Net:

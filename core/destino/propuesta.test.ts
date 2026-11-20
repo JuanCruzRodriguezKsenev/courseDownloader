@@ -519,4 +519,78 @@ describe("core/destino/propuesta.ts", () => {
       expect(props[0]!.nombre).toBeNull();
     });
   });
+
+  describe("destinoSugerido (plan 44, RN-8 / RN-17)", () => {
+    const RUTA = "Microfotografías/01 Tejido epitelial/imágenes/MH 109 Esophagus.png";
+    const cursoHist: CursoIndice = {
+      nombre: "Histología",
+      materia: "Medicina/Histología",
+      docente: "",
+      temas: { "Tejido epitelial": "." },
+    };
+    const item = { idArchivo: "foto:5", original: "MH 109 Esophagus.png", tema: "Tejido epitelial", destinoSugerido: RUTA };
+    const clave = "sites-histologia|foto:5";
+
+    it("curso asociado: carpeta y nombre literales, sinAsignar false", () => {
+      const [p] = proponerParaCurso({ curso: cursoHist, items: [item], sitioId: "sites-histologia" });
+      expect(p!.carpeta).toBe("Microfotografías/01 Tejido epitelial/imágenes");
+      expect(p!.nombre).toBe("MH 109 Esophagus.png");
+      expect(p!.sinAsignar).toBe(false);
+    });
+
+    it("carpetas[clave] puesta a mano gana la carpeta; el nombre sigue literal", () => {
+      const curso = { ...cursoHist, carpetas: { [claveDe()]: "Otra" } };
+      const [p] = proponerParaCurso({ curso, items: [item], sitioId: "sites-histologia" });
+      expect(p!.carpeta).toBe("Otra");
+      expect(p!.nombre).toBe("MH 109 Esophagus.png");
+    });
+
+    function claveDe() {
+      return clave.replace("|", ":");
+    }
+
+    it("archivos[clave].nombre ya fijado en el índice gana el nombre", () => {
+      const archivos = { [claveDe()]: { nombre: "viejo.png" } as ArchivoIndice };
+      const [p] = proponerParaCurso({ curso: cursoHist, items: [item], archivos, sitioId: "sites-histologia" });
+      expect(p!.nombre).toBe("viejo.png");
+    });
+
+    it("tema omitido -> omitido", () => {
+      const curso = { ...cursoHist, temas: { "Tejido epitelial": "-" } };
+      const [p] = proponerParaCurso({ curso, items: [item], sitioId: "sites-histologia" });
+      expect(p!.omitido).toBe(true);
+    });
+
+    it.each(["../x.png", "/abs/x.png", "a//b.png", "a/./b.png", ""])("inválido %j se ignora", (ruta) => {
+      const [p] = proponerParaCurso({
+        curso: cursoHist,
+        items: [{ ...item, destinoSugerido: ruta }],
+        sitioId: "sites-histologia",
+      });
+      expect(p!.carpeta).toBe(".");
+      expect(p!.nombre).toMatch(/^[a-z0-9_]+\.png$/);
+    });
+
+    it("curso sin asociar: nombre literal y carpeta null", () => {
+      const [p] = proponerParaCurso({ curso: null, items: [item], sitioId: "sites-histologia" });
+      expect(p!.nombre).toBe("MH 109 Esophagus.png");
+      expect(p!.carpeta).toBeNull();
+    });
+
+    it("mismo destinoSugerido con distinto idArchivo: el sufijo de choques sigue funcionando", () => {
+      const items = [item, { ...item, idArchivo: "foto:9" }];
+      const props = proponerParaCurso({ curso: cursoHist, items, sitioId: "sites-histologia" });
+      expect(props[0]!.nombre).not.toBe(props[1]!.nombre);
+    });
+
+    it("un ítem sin destinoSugerido se propone igual que antes", () => {
+      const [p] = proponerParaCurso({
+        curso: cursoHist,
+        items: [{ idArchivo: "x", original: "Guía 1.pdf", tema: "Tejido epitelial" }],
+        sitioId: "sites-histologia",
+      });
+      expect(p!.carpeta).toBe(".");
+      expect(p!.nombre).toMatch(/\.pdf$/);
+    });
+  });
 });

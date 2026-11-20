@@ -94,26 +94,51 @@ describe("completarEscaneo", () => {
     expect(leerIdSeccion(enlaces[2].idArchivo).cortes.map((c) => c.n)).toEqual([1, 2]);
   });
 
-  it("RN-10: el sufijo es por sección; el mismo título en otra sección no se toca", async () => {
+  it("RN-10 global: el mismo título en otra sección lleva ` 2`, en la carpeta de SU sección (AC-8)", async () => {
     globalThis.fetch = vi.fn();
     const enlaces = [
-      ...seccion("A", [[1, "MH 1", "https://histologyguide.com/slideview/MH-1/01-slide-1.html"]]),
-      ...seccion("B", [[2, "MH 1", "https://histologyguide.com/slideview/MH-1/01-slide-1.html"]]),
+      ...seccion("A", [[1, "MH 1", "https://microscopiovirtual.fmed.edu.uy/a.htm"]]),
+      ...seccion("B", [[2, "MH 1", "https://microscopiovirtual.fmed.edu.uy/b.htm"]]),
     ];
     await completarEscaneo({ materia: "H", enlaces });
-    expect(enlaces.filter((e) => e.texto === "MH 1.png")).toHaveLength(2);
+    expect(enlaces[0].texto).toBe("MH 1.png");
+    expect(enlaces[0].destinoSugerido).toBe("Microfotografías/01 A/imágenes/MH 1.png");
+    expect(enlaces[2].texto).toBe("MH 1 2.png");
+    expect(enlaces[2].destinoSugerido).toBe("Microfotografías/02 B/imágenes/MH 1 2.png");
+    expect(titulosDeFicha(enlaces[3])).toEqual(["MH 1 2"]);
   });
 
-  it("sin galerías igual aplica el sufijo y no pide nada (RN-7, AC-10, RN-10)", async () => {
-    mockPaginas();
-    const enlaces = seccion("S", [
-      [1, "MH 109 Esophagus", "https://histologyguide.com/slideview/MH-109-esophagus/14-slide-1.html"],
-      [2, "mh 109 esophagus", "https://microscopiovirtual.fmed.edu.uy/microscopio/x.htm"],
-    ]);
+  it("slideview: el título sale del <h1> de la página (RN-5, AC-13)", async () => {
+    const u = "https://histologyguide.com/slideview/MH-111a-cardioesophageal-junction/04-slide-1.html";
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      text: () => Promise.resolve("<html><h1>MH 111a Gastroesophageal Junction</h1></html>"),
+    });
+    const enlaces = seccion("Sec", [[1, "MH 111a Cardioesophageal Junction", `${u}?x=1`]]);
     await completarEscaneo({ materia: "H", enlaces });
-    expect(globalThis.fetch).not.toHaveBeenCalled();
-    expect(enlaces[1].texto).toBe("mh 109 esophagus 2.png");
-    expect(titulosDeFicha(enlaces[2])).toEqual(["MH 109 Esophagus", "mh 109 esophagus 2"]);
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+    expect(globalThis.fetch.mock.calls[0][0]).toBe(u);
+    expect(enlaces[0].texto).toBe("MH 111a Gastroesophageal Junction.png");
+    expect(enlaces[0].destinoSugerido).toBe("Microfotografías/01 Sec/imágenes/MH 111a Gastroesophageal Junction.png");
+    expect(titulosDeFicha(enlaces[1])).toEqual(["MH 111a Gastroesophageal Junction"]);
+  });
+
+  it("tres secciones: carpetas 01, 02, 03 en el orden de las fichas y ficha con su ruta", async () => {
+    globalThis.fetch = vi.fn();
+    const ext = (n) => `https://microscopiovirtual.fmed.edu.uy/${n}.htm`;
+    const enlaces = [
+      ...seccion("Uno", [[1, "a", ext("a")]]),
+      ...seccion("Dos", [[2, "b", ext("b")]]),
+      ...seccion("Tres", [[3, "c", ext("c")]]),
+    ];
+    await completarEscaneo({ materia: "H", enlaces });
+    const fichas = enlaces.filter((e) => e.idArchivo.startsWith("seccion:"));
+    expect(fichas.map((f) => f.destinoSugerido)).toEqual([
+      "Microfotografías/01 Uno/Uno.md",
+      "Microfotografías/02 Dos/Dos.md",
+      "Microfotografías/03 Tres/Tres.md",
+    ]);
+    expect(fichas.map((f) => f.texto)).toEqual(["Uno.md", "Dos.md", "Tres.md"]);
   });
 
   it("si el destino falla, queda el provisional y el sufijo se aplica igual (RN-13, AC-8)", async () => {
@@ -126,6 +151,8 @@ describe("completarEscaneo", () => {
     expect(enlaces[0].texto).toBe("Sec 1.png");
     expect(enlaces[1].texto).toBe("Sec 1 2.png");
     expect(titulosDeFicha(enlaces[2])).toEqual(["Sec 1", "Sec 1 2"]);
+    expect(enlaces[0].destinoSugerido).toBe("Microfotografías/01 Sec/imágenes/Sec 1.png");
+    expect(enlaces[2].destinoSugerido).toBe("Microfotografías/01 Sec/Sec.md");
   });
 
   it("una respuesta no OK o sin arreglo de cortes deja el provisional", async () => {
@@ -168,5 +195,7 @@ describe("completarEscaneo", () => {
     ctl.abort();
     await expect(p).resolves.toBeDefined();
     expect(enlaces[0].texto).toBe("Sec 1.png");
+    expect(enlaces[0].destinoSugerido).toBe("Microfotografías/01 Sec/imágenes/Sec 1.png");
+    expect(enlaces[1].destinoSugerido).toBe("Microfotografías/01 Sec/Sec.md");
   });
 });

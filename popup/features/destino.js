@@ -91,6 +91,7 @@ export async function aplicarEstadoDestino({ backend, sitio, clases }) {
         tema: c.tema,
         publicacion: c.publicacion,
         anuncio: c.anuncio,
+        destinoSugerido: c.destinoSugerido,
         tipo: c.tipo,
       })),
     };
@@ -310,6 +311,7 @@ export function armarVistos(clases, sitio) {
       tema: c.tema,
       publicacion: c.publicacion,
       anuncio: c.anuncio,
+      destinoSugerido: c.destinoSugerido,
       bytes: c.bytes,
       tipo: c.tipo,
     });

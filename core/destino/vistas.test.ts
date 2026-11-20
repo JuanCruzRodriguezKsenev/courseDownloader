@@ -1492,4 +1492,52 @@ describe("core/destino/vistas.ts", () => {
       expect(res.indice.cursos["ideas:c9"]!.temas["Teorías"]).toBe("Teorias/Teorias");
     });
   });
+
+  describe("destinoSugerido (plan 44)", () => {
+    const R1 = "Microfotografías/01 Tejido epitelial/imágenes/MH 109 Esophagus.png";
+    const R2 = "Microfotografías/01 Tejido epitelial/Tejido epitelial.md";
+    const indiceHist: Indice = {
+      version: 1,
+      cursos: {
+        "sites-histologia:micro": {
+          nombre: "Microfotografías",
+          materia: "Medicina/Histología",
+          docente: "",
+          temas: { "Tejido epitelial": "." },
+        },
+      },
+      archivos: {},
+    };
+    const vistosHist: VistoCurso[] = [
+      {
+        sitio: "sites-histologia",
+        idCurso: "micro",
+        nombre: "Microfotografías",
+        items: [
+          { idArchivo: "foto:1", original: "MH 109 Esophagus.png", tema: "Tejido epitelial", destinoSugerido: R1 },
+          { idArchivo: "seccion:x", original: "Tejido epitelial.md", tema: "Tejido epitelial", destinoSugerido: R2 },
+        ],
+      },
+    ];
+
+    it("indiceAFilasEditor muestra carpeta y nombre literales", () => {
+      const filas = indiceAFilasEditor({ indice: indiceHist, vistos: vistosHist });
+      const f1 = filas.archivos.find((a) => a.clave.endsWith("foto:1"))!;
+      expect(f1.carpeta).toBe("Microfotografías/01 Tejido epitelial/imágenes");
+      expect(f1.nombre).toBe("MH 109 Esophagus.png");
+      const f2 = filas.archivos.find((a) => a.clave.endsWith("seccion:x"))!;
+      expect(f2.carpeta).toBe("Microfotografías/01 Tejido epitelial");
+      expect(f2.nombre).toBe("Tejido epitelial.md");
+    });
+
+    it("filasEditorAIndice sin tocar no escribe nombres ni carpetas por archivo", () => {
+      const filas = indiceAFilasEditor({ indice: indiceHist, vistos: vistosHist });
+      const res = filasEditorAIndice({ indice: indiceHist, filas, vistos: vistosHist, sitioIdPorDefecto: "sites-histologia" });
+      expect(res.ok).toBe(true);
+      if (!res.ok) return;
+      const curso = res.indice.cursos["sites-histologia:micro"]!;
+      expect(curso.nombres).toBeUndefined();
+      expect(curso.carpetas).toBeUndefined();
+    });
+  });
 });

@@ -12,6 +12,8 @@ export interface ItemEntradaPropuesta {
   tema?: string | null;
   publicacion?: string | null;
   anuncio?: string | null;
+  /** Ruta propuesta por el portal (relativa a la materia, con nombre de archivo). Ver `EnlaceListado.destinoSugerido`. */
+  destinoSugerido?: string | null;
   bytes?: number;
   md5?: string;
 }
@@ -30,6 +32,21 @@ export interface PropuestaItem {
   carpeta: string | null;
   sinAsignar: boolean;
   omitido: boolean;
+}
+
+/**
+ * RN-17: valida y parte un `destinoSugerido`. Devuelve `null` (se ignora entero) si no es una ruta
+ * relativa segura con al menos el nombre. Local a propósito: `vistas.ts` importa este módulo.
+ */
+function partirDestinoSugerido(ruta?: string | null): { carpeta: string; nombre: string } | null {
+  if (typeof ruta !== "string" || ruta === "") return null;
+  if (ruta.startsWith("/") || ruta.startsWith("\\")) return null;
+  if (/[\u0000-\u001f\u007f]/.test(ruta)) return null;
+  const segmentos = ruta.split("/");
+  if (segmentos.some((s) => s === "" || s === "." || s === "..")) return null;
+  const nombre = segmentos[segmentos.length - 1]!;
+  const carpeta = segmentos.length > 1 ? segmentos.slice(0, -1).join("/") : ".";
+  return { carpeta, nombre };
 }
 
 function agregarSufijoMaterial(nombre: string, publicacion?: string | null, fallback?: string): string {
@@ -86,6 +103,7 @@ export function proponerParaCurso({
   for (const item of items) {
     const clave = claveArchivo(sitioId, item.idArchivo);
     const temaStr = (item.tema || "").trim();
+    const sugerido = partirDestinoSugerido(item.destinoSugerido);
 
     if (!curso) {
       // Curso sin asociar (RN-2, RN-A)
@@ -112,6 +130,8 @@ export function proponerParaCurso({
       if (archivos[clave]?.nombre) {
         nombreInicial = archivos[clave].nombre;
         fijoEnIndice = true;
+      } else if (sugerido) {
+        nombreInicial = sugerido.nombre;
       } else {
         nombreInicial = proponerNombre({ original: item.original, tema: item.tema, docente: null });
       }
@@ -165,6 +185,9 @@ export function proponerParaCurso({
     if (curso.carpetas && curso.carpetas[clave] !== undefined) {
       carpetaPropuesta = curso.carpetas[clave]!;
       sinAsignar = false;
+    } else if (sugerido) {
+      carpetaPropuesta = sugerido.carpeta;
+      sinAsignar = false;
     } else if (curso.temas && temaStr in curso.temas && curso.temas[temaStr] !== undefined) {
       carpetaPropuesta = curso.temas[temaStr]!;
       sinAsignar = false;
@@ -183,6 +206,8 @@ export function proponerParaCurso({
     } else if (curso.nombres?.[clave]) {
       nombreInicial = curso.nombres[clave];
       fijoEnIndice = true;
+    } else if (sugerido) {
+      nombreInicial = sugerido.nombre;
     } else {
       nombreInicial = proponerNombre({
         original: item.original,

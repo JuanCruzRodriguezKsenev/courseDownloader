@@ -646,6 +646,41 @@ describe("popup/features/destino.js", () => {
       expect(armarVistos([{ cursoId: "c1" }], null)).toBeNull();
     });
 
+    it("destinoSugerido viaja en los ítems de curso-visto (plan 44)", () => {
+      const clases = [
+        {
+          sitioId: "google-classroom",
+          cursoId: "c1",
+          cursoNombre: "Histología",
+          idArchivo: "foto:1",
+          titulo: "MH 109 Esophagus.png",
+          destinoSugerido: "Microfotografías/01 T/imágenes/MH 109 Esophagus.png",
+        },
+      ];
+      const res = armarVistos(clases, sitioClassroom);
+      expect(res.cursos[0].items[0].destinoSugerido).toBe("Microfotografías/01 T/imágenes/MH 109 Esophagus.png");
+    });
+
+    it("destinoSugerido viaja en el payload de estadoDestino (plan 44)", async () => {
+      const backend = { estadoDestino: vi.fn().mockResolvedValue({ ok: true, curso: { asociado: false }, items: [] }) };
+      const clases = [
+        {
+          id: 1,
+          sitioId: "google-classroom",
+          cursoId: "c9",
+          cursoNombre: "Histología",
+          idArchivo: "foto:1",
+          titulo: "MH 109 Esophagus.png",
+          destinoSugerido: "Microfotografías/01 T/imágenes/MH 109 Esophagus.png",
+          estado: "pending",
+        },
+      ];
+      await aplicarEstadoDestino({ backend, sitio: sitioClassroom, clases });
+      expect(backend.estadoDestino.mock.calls[0][0].items[0].destinoSugerido).toBe(
+        "Microfotografías/01 T/imágenes/MH 109 Esophagus.png"
+      );
+    });
+
     it("agrupa clases por cursoId y omite clases sin cursoId contándolas en sinCurso (D-3)", () => {
       const clases = [
         {

@@ -8,6 +8,7 @@ import {
   FUENTE_FICHA,
   armarIdSeccion,
   armarSeccionMd,
+  carpetaDeSeccion,
   decodificarEntidades,
   esHistologyGuide,
   extraerDatosSlideview,
@@ -15,6 +16,7 @@ import {
   indiceDeGaleria,
   leerIdSeccion,
   markdownADataUri,
+  nombreSeguro,
   textoPlano,
   titulosConSufijo,
   urlDeAnotacion,
@@ -42,8 +44,9 @@ describe("extraerDatosSlideview", () => {
     expect(d.tincion).toBe("Hematoxylin & Eosin");
     expect(d.descripcion.startsWith("The esophagus is a muscular tube")).toBe(true);
     expect(d.descripcion).toContain("four layers characteristic");
-    // sin la lista de estructuras
-    expect(d.descripcion).not.toContain("Mucosa");
+    // con la lista de estructuras, anidada con tabuladores (RN-6)
+    expect(d.descripcion).toContain("- Mucosa (or mucous membrane)\n\t- Stratified Squamous");
+    expect(d.descripcion).toContain("\n- Adventitia - absent in this specimen.");
   });
 
   it("un HTML sin datos deja los campos vacíos sin lanzar", () => {
@@ -174,5 +177,71 @@ describe("esHistologyGuide", () => {
     expect(esHistologyGuide("https://microscopiovirtual.fmed.edu.uy/a")).toBe(false);
     expect(esHistologyGuide("http://www.histomap.ar/x")).toBe(false);
     expect(esHistologyGuide("nada")).toBe(false);
+  });
+});
+
+const MH016X = `The muscularis externa is a muscular layer in the gastrointestinal tract responsible for the movement and mixing of food within the intestines.
+
+**Structure**
+
+The muscularis externa consists of two orthogonal layers of smooth muscle:
+
+- **Inner Circular Layer**: Composed of elongated, spindle-shaped smooth muscle cells arranged circumferentially around the lumen (longitudinal sections)
+\t- **Nuclei**: Centrally located within each cell, whose shape varies with contractile state
+\t\t- **Relaxed**: Elongated with rounded ends
+\t\t- **Contracted**: Spiral, kinked, or corkscrew appearance
+\t- **Cytoplasm**: Eosinophilic (pink) without striations
+- **Outer Longitudinal Layer**: Composed of smooth muscle cells arranged parallel to the long axis of the intestine (cross-sections)
+\t- **Nuclei**: Only visible in cells cut through their midpoint, appearing round to oval
+\t- **Cytoplasm**: Eosinophilic (pink) with uniform staining
+
+**Function**
+
+The layers work together to facilitate **peristalsis**, the involuntary contractions necessary for digestion.
+
+- **Inner Circular Layer**: Contraction narrows the lumen, creating segmentation movements for mixing
+- **Outer Longitudinal Layer**: Contraction shortens the intestinal segment, contributing to propulsive peristaltic waves
+
+A thin layer of wavy, pink to dark-red stained collagen fibers is present inside the inner circular layer.`;
+
+describe("descripción completa (plan 44, RN-6)", () => {
+  it("MH 016x: el panel entero, con subtítulos y listas anidadas", () => {
+    expect(extraerDatosSlideview(fx("slideview-listas.html")).descripcion).toBe(MH016X);
+  });
+
+  it("Spleen: sin el carrusel ni page-2", () => {
+    const d = extraerDatosSlideview(fx("slideview-carrusel.html")).descripcion;
+    expect(d.startsWith("The spleen is an encapsulated organ")).toBe(true);
+    expect(d).not.toContain("Click the thumbnail");
+    expect(d).not.toContain("page-2");
+  });
+
+  it("ninguna línea termina en «:» sin que siga una lista", () => {
+    for (const n of ["slideview-listas.html", "slideview-carrusel.html"]) {
+      const lineas = extraerDatosSlideview(fx(n)).descripcion.split("\n");
+      lineas.forEach((l, i) => {
+        if (!l.trimEnd().endsWith(":")) return;
+        const sig = lineas.slice(i + 1).find((x) => x.trim() !== "") ?? "";
+        expect(sig).toMatch(/^\t*(- |\d+\. )/);
+      });
+    }
+  });
+
+  it("entidades: &micro;m y &amp;", () => {
+    expect(decodificarEntidades("10 &micro;m &amp; &copy;")).toBe("10 µm & ©");
+  });
+});
+
+describe("nombreSeguro / carpetaDeSeccion (plan 44)", () => {
+  it("deja intacto un nombre del sitio y cambia lo que el backend rechazaría", () => {
+    expect(nombreSeguro("MH-084 MHS-212 MHS-293 Spleen")).toBe("MH-084 MHS-212 MHS-293 Spleen");
+    expect(nombreSeguro("Spleen (H&E)")).toBe("Spleen (H E)");
+    expect(nombreSeguro("a/b:c")).toBe("a b c");
+    expect(nombreSeguro("Médula ósea ñandú")).toBe("Médula ósea ñandú");
+  });
+
+  it("carpetaDeSeccion numera con dos cifras", () => {
+    expect(carpetaDeSeccion(1, "Tejido epitelial")).toBe("Microfotografías/01 Tejido epitelial");
+    expect(carpetaDeSeccion(12, "X")).toBe("Microfotografías/12 X");
   });
 });

@@ -68,3 +68,4 @@
 - [Histología UNLP, noveno portal (Plan 41)](project_histologia_unlp_plan41.md) — completarEscaneo en el puerto (23), idArchivo de ficha con título, 16 secciones, dónde el plan se quedó corto
 - [Editor sigue la raíz del portal (Plan 42)](project_editor_raiz_por_portal_plan42.md) — raicesPorPortal[sitio] || opts.raiz, filtro de vistos por raíz, ADR-0022; compuerta en 97 archivos / 1463 tests
 - [Histología: ficha por sección (Plan 43)](project_histologia_ficha_por_seccion_plan43.md) — id seccion:…, sufijo RN-10 siempre; el plan omitió inyeccion.test.js; trampa del spread de datos
+- [Histología: microfotografías ordenadas (Plan 44)](project_histologia_microfotografias_plan44.md) — destinoSugerido, panelAMarkdown, sufijo global y olvidar-curso; compuerta en 98 archivos / 1499 tests
