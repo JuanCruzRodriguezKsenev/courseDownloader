@@ -508,7 +508,7 @@ base64 para accesos `.md` con frontmatter de fecha local). No implementa `resolv
 descriptor rechaza esa llamada como red de seguridad).
 
 **Histología UNLP (`sitio/sites-histologia/`, noveno portal, plan 41)** baja las microfotografías de la
-cátedra como **imagen `.png` + ficha `.md` por corte**, sin video. Tiene **cinco** `.js`/`.ts`:
+cátedra como **imagen `.png` por corte + una ficha `.md` por sección** (plan 43), sin video. Tiene **cinco** `.js`/`.ts`:
 `scraper.js` (`ScraperSitesHistologia`: `escanearListado`, inyectado en la pestaña, y
 `completarEscaneo`), `descargarAdjunto.js` (`DescargarAdjuntoSitesHistologia`, en el SW), `parserTitulos.js`,
 `fichaMd.js` (núcleo puro que comparten el SW y el popup; se lee el HTML con regex porque el SW no tiene
@@ -517,7 +517,7 @@ cátedra como **imagen `.png` + ficha `.md` por corte**, sin video. Tiene **cinc
 de host, corrige los títulos con el miembro opcional `PuertoSitio.completarEscaneo` (`popup.js` lo llama
 antes de pintar); **(2)** la URL de la imagen **vence**, así que `foto:<n>` vuelve a leer la página al
 bajar (nunca se guarda). La imagen y el `.md` comparten portal, módulo y tipo: **sólo el `texto` con
-extensión** (`.png`/`.md`) las distingue (ADR-0014).
+extensión** (`.png`/`.md`) las distingue (ADR-0014). La ficha sale de `seccion:<sección>:<n>:<título>…`: los **títulos finales viajan en el id** (los fija `completarEscaneo`, que además aplica el sufijo ` 2`, ` 3`… a los repetidos de una sección, RN-10) y el resto (enlace, tejido, tinción, descripción) se **relee al bajar**.
 
 **Cómo resuelve `ResolverManifiesto.resolver`, y por qué es el primer sospechoso cuando una
 descarga trae el video equivocado.** El camino principal **no** parsea el manifiesto: extrae el

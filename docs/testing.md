@@ -30,10 +30,12 @@ agrega `.mp4` a un PDF el archivo queda `… .pdf.mp4`.
 
 | Verificación | Baseline esperado |
 |---|---|
-| `pnpm test` | **97 archivos, 1463 tests**, todo en verde (con `--exclude '.worktrees/**'`) |
+| `pnpm test` | **97 archivos, 1470 tests**, todo en verde (con `--exclude '.worktrees/**'`) |
 | `pnpm run lint` | **0 errores, 0 warnings** |
 | `pnpm exec tsc --noEmit` | sin salida (limpio) |
 | `pnpm run build` | compila a `.output/chrome-mv3/` |
+
+**De dónde sale el 1470** (2026-11-19, plan 43, Histología: una ficha por sección): los 1463 de abajo más **+7** tests, sin archivos nuevos, todos en `sitio/sites-histologia/`: `fichaMd.test.js` 13→15 (`titulosConSufijo`, id y `.md` de sección), `descargarAdjunto.test.js` 15→17 (rama `seccion:`, `cortesConEnlace`), `scraper.test.js` 11→12 (una ficha por sección) y `completarEscaneo.test.js` 9→11 (sufijo RN-10). `sitio/inyeccion.test.js` sólo cambia su conteo (20→13 ítems).
 
 **De dónde sale el 1463** (2026-11-19, plan 42, editor sigue la raíz del portal): los 1459 de abajo más **+4** tests en `backend/adopcion/editor.test.js` (raíz de Histología, Classroom sin cambio, aislamiento entre raíces, sin `?curso=`), sin archivos nuevos.
 
