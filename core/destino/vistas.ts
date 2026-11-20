@@ -225,6 +225,7 @@ export function indiceAFilasEditor({
       tema: it.tema,
       publicacion: it.publicacion,
       anuncio: it.anuncio,
+      destinoSugerido: it.destinoSugerido,
       bytes: it.bytes,
       md5: it.md5,
     }));
@@ -605,6 +606,7 @@ export function filasEditorAIndice({
           tema: it.tema,
           publicacion: it.publicacion,
           anuncio: it.anuncio,
+          destinoSugerido: it.destinoSugerido,
           bytes: it.bytes,
           md5: it.md5,
         }))

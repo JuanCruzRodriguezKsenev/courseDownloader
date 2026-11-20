@@ -525,6 +525,7 @@ describe("core/destino/propuesta.ts", () => {
     const cursoHist: CursoIndice = {
       nombre: "Histología",
       materia: "Medicina/Histología",
+      docente: "",
       temas: { "Tejido epitelial": "." },
     };
     const item = { idArchivo: "foto:5", original: "MH 109 Esophagus.png", tema: "Tejido epitelial", destinoSugerido: RUTA };

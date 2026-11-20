@@ -1373,6 +1373,8 @@ export function iniciarPopup({ appState, conexion, mensajeria, utils, backend, s
           publicacion: item.publicacion,
           // [CORTE 2a] Texto del anuncio (Novedades de Classroom): nombra el archivo si choca, RN-16a.
           anuncio: item.anuncio,
+          // [PLAN 44 / RN-8] Ruta que propone el portal (Histología): gana sobre el tema y proponerNombre.
+          destinoSugerido: item.destinoSugerido,
           // [CORTE 2b-4] Datos del curso y tema (Classroom, D-1).
           cursoId: item.cursoId,
           cursoNombre: item.cursoNombre,
