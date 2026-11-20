@@ -21,3 +21,5 @@ Plan 41 + spec `Specs/histologia-unlp/` (aprobada) escritos el 2026-11-19; rama 
 
 **Why:** el final de Medicina era el 30/11 o el 14/12 y esto no llega; es para después.
 **How to apply:** al abrir la ronda siguiente leer el informe de `obra` (`Informes/41 - …`) y sus hallazgos; no volver a medir lo ya medido.
+
+- **2026-11-19 (cierre del 43):** `obra` ejecutó el 43 (rama `histologia-ficha-por-seccion`, `929ebca`/`19bdca5`/`c5979ad`), 1470 tests. Revisé el diff: el sufijo y el id se recalculan en `completarEscaneo` agrupando por `tema`, consistente con la agrupación del scraper. Su hallazgo «el 41 no está mergeado» era falso; corregí `Ramas en revisión.md` (el checklist del 43 absorbe AC-5/6/9 del 41). M-6/M-7 quedaron para Juan en Chrome. Rama y worktree `histologia-unlp` borrables.
