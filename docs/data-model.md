@@ -104,6 +104,7 @@ adopta la vieja, la borra al adoptarla, y con las dos presentes gana la nueva.
   tema?: string,                  // [Corte 2b-4] tema del ítem dentro del curso (Classroom, D-1)
   publicacion?: string,           // [Corte 2a] título de la publicación donde salió el adjunto (Classroom, RN-7a)
   anuncio?: string,               // [Corte 2a] texto del anuncio en Novedades (Classroom, RN-16a)
+  destinoSugerido?: string,       // [Plan 44] ruta propuesta por el portal, relativa a la materia y con nombre de archivo (Histología); gana sobre `temas` y `proponerNombre`, pierde frente a lo puesto a mano o ya fijado en el índice
   catedra?: "A"|"B"|"C"|"D"|"COMUN",
   estado: "pending" | "process" | "downloaded",
   destino?: {                     // [Corte 2b-4] destino resuelto en el árbol del dueño

@@ -30,10 +30,12 @@ agrega `.mp4` a un PDF el archivo queda `… .pdf.mp4`.
 
 | Verificación | Baseline esperado |
 |---|---|
-| `pnpm test` | **97 archivos, 1470 tests**, todo en verde (con `--exclude '.worktrees/**'`) |
+| `pnpm test` | **98 archivos, 1499 tests**, todo en verde (con `--exclude '.worktrees/**'`) |
 | `pnpm run lint` | **0 errores, 0 warnings** |
 | `pnpm exec tsc --noEmit` | sin salida (limpio) |
 | `pnpm run build` | compila a `.output/chrome-mv3/` |
+
+**De dónde sale el 1499** (2026-11-19, plan 44, Histología: microfotografías ordenadas con nombres del sitio): los 1470 de abajo más **+29** tests y **+1 archivo** nuevo: **+8** en `core/destino/propuesta.test.ts` (`destinoSugerido`: precedencia, inválidos, sin curso, sin regresión), **+2** en `core/destino/vistas.test.ts` (ida y vuelta sin escribir por archivo), **+2** en `popup/features/destino.test.js` (viaja en `estadoDestino` y `curso-visto`), **+6** en `sitio/sites-histologia/fichaMd.test.js` (panel completo, MH 016x y Spleen literales, `nombreSeguro`, `carpetaDeSeccion`), **+3** neto en `completarEscaneo.test.js` (h1 de `slideview`, secciones 01-03, sufijo global) y **+6** en el archivo nuevo `backend/adopcion/olvidar-curso.test.js`; el resto son aserciones sumadas a tests existentes.
 
 **De dónde sale el 1470** (2026-11-19, plan 43, Histología: una ficha por sección): los 1463 de abajo más **+7** tests, sin archivos nuevos, todos en `sitio/sites-histologia/`: `fichaMd.test.js` 13→15 (`titulosConSufijo`, id y `.md` de sección), `descargarAdjunto.test.js` 15→17 (rama `seccion:`, `cortesConEnlace`), `scraper.test.js` 11→12 (una ficha por sección) y `completarEscaneo.test.js` 9→11 (sufijo RN-10). `sitio/inyeccion.test.js` sólo cambia su conteo (20→13 ítems).
 
