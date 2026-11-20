@@ -1,6 +1,11 @@
 /**
- * ADAPTADOR DE SITIO — HISTOLOGÍA UNLP: SCRAPER (V1.0.0)
+ * ADAPTADOR DE SITIO — HISTOLOGÍA UNLP: SCRAPER (V1.1.0)
  * ==========================================================================
+ * CHANGELOG v1.1.0:
+ * - [HISTOLOGÍA UNLP] Plan 43: una ficha `.md` por SECCIÓN. `escanearListado` emite una imagen por
+ *   corte y, al final, una ficha por sección con cortes (`seccion:<sección>:<n>:<título>…`).
+ *   `completarEscaneo` corrige los títulos desde las `foto:`, aplica el sufijo de repetidos
+ *   (RN-10) por sección, siempre, y reescribe el id de cada ficha. Sale `aplicarCorte`.
  * CHANGELOG v1.0.0:
  * - [HISTOLOGÍA UNLP] Nace con el portal (plan 41). Dos etapas, porque el escaneo corre en la
  *   pestaña de Google Sites y histologyguide.com no manda CORS (medido):
@@ -13,12 +18,11 @@
  */
 
 import {
-  armarIdFicha,
+  armarIdSeccion,
   esHistologyGuide,
   extraerGaleria,
   indiceDeGaleria,
-  leerIdFicha,
-  urlDeAnotacion,
+  titulosConSufijo,
 } from "./fichaMd.js";
 
 /**
@@ -105,19 +109,6 @@ async function escanearListado() {
     return nombre || `${seccion} ${pos}`;
   }
 
-  // Los slideview traen la página de datos en el propio enlace (sin la zona x,y,z).
-  function urlDatosDe(enlace) {
-    try {
-      const u = new URL(enlace);
-      if (/(^|\.)histologyguide\.com$/.test(u.hostname) && /^\/slideview\//.test(u.pathname)) {
-        return `https://histologyguide.com${u.pathname}`;
-      }
-    } catch {
-      /* sin datos */
-    }
-    return "";
-  }
-
   let html;
   try {
     const resp = await fetch(URL_LISTADO, { credentials: "include" });
@@ -139,6 +130,7 @@ async function escanearListado() {
 
   const doc = new DOMParser().parseFromString(html, "text/html");
   const enlaces = [];
+  const secciones = new Map(); // nombre normalizado → { seccion, cortes: [{ n, titulo }] }
   let seccion = "";
   let pos = 0;
 
@@ -167,10 +159,23 @@ async function escanearListado() {
       tipo: "adjunto",
     };
     enlaces.push({ ...comun, texto: `${titulo}.png`, idArchivo: `foto:${pos}` });
+    const clave = seccion.toLocaleLowerCase("es");
+    if (!secciones.has(clave)) secciones.set(clave, { seccion, cortes: [] });
+    secciones.get(clave).cortes.push({ n: pos, titulo });
+  }
+
+  // Una ficha por sección con al menos un corte, en el orden de su primera aparición (RN-6).
+  // El id se arma con el mismo formato que `armarIdSeccion` (esta función no puede importar).
+  for (const { seccion: nombre, cortes } of secciones.values()) {
     enlaces.push({
-      ...comun,
-      texto: `${titulo}.md`,
-      idArchivo: ["ficha", String(pos), enlace, titulo, seccion, urlDatosDe(enlace)]
+      href: URL_LISTADO,
+      modulo: `${MATERIA} › ${nombre}`,
+      tema: nombre,
+      cursoId: ID_CURSO,
+      cursoNombre: MATERIA,
+      tipo: "adjunto",
+      texto: `${nombre}.md`,
+      idArchivo: ["seccion", nombre, ...cortes.flatMap((c) => [String(c.n), c.titulo])]
         .map((c, i) => (i === 0 ? c : encodeURIComponent(c)))
         .join(":"),
     });
@@ -194,11 +199,13 @@ function limpiarTituloCorte(t) {
 }
 
 /**
- * Segunda etapa del escaneo (RN-5, RN-15): reemplaza el título provisional de los cortes de
+ * Segunda etapa del escaneo (RN-5, RN-10, RN-15): reemplaza el título provisional de los cortes de
  * `galleryview`/`gallery` por el real, leyendo cada página de capítulo UNA vez (son ~9, no 24)
- * con 6 pedidos en paralelo y un tope de 60 s. Corre en el popup, que con `histologyguide.com`
- * en `host_permissions` sí puede leerlo. **Nunca rechaza**: lo que falla queda con el título
- * provisional (AC-8, RN-13) y el escaneo sigue. Muta y devuelve el mismo resultado.
+ * con 6 pedidos en paralelo y un tope de 60 s; después aplica el sufijo de repetidos por sección
+ * y reescribe el id de cada ficha con los títulos finales. Corre en el popup, que con
+ * `histologyguide.com` en `host_permissions` sí puede leerlo. **Nunca rechaza**: lo que falla
+ * queda con el título provisional (AC-8, RN-13) y el escaneo sigue. Muta y devuelve el mismo
+ * resultado.
  *
  * @param {import("../../core/puertos/sitio").ResultadoEscaneo} resultado
  * @param {AbortSignal} [signal]
@@ -207,70 +214,92 @@ async function completarEscaneo(resultado, signal) {
   try {
     const enlaces = resultado?.enlaces;
     if (!Array.isArray(enlaces)) return resultado;
-
-    // Un trabajo por corte de galería, agrupado por la página de capítulo.
-    const porCapitulo = new Map();
-    for (const e of enlaces) {
-      const f = leerIdFicha(e.idArchivo);
-      if (!f || !esHistologyGuide(f.enlace)) continue;
-      let u;
-      try {
-        u = new URL(f.enlace);
-      } catch {
-        continue;
-      }
-      if (!/^\/(galleryview|gallery)\//.test(u.pathname)) continue;
-      const clave = `https://histologyguide.com${u.pathname}`;
-      if (!porCapitulo.has(clave)) porCapitulo.set(clave, []);
-      porCapitulo.get(clave).push({ ficha: e, f });
-    }
-    if (porCapitulo.size === 0) return resultado;
-
-    const limite = new AbortController();
-    const temporizador = setTimeout(() => limite.abort(), TOPE_MS);
-    const alAbortar = () => limite.abort();
-    signal?.addEventListener("abort", alAbortar);
-
-    const capitulos = [...porCapitulo.keys()];
-    let siguiente = 0;
-    const trabajador = async () => {
-      while (siguiente < capitulos.length && !limite.signal.aborted) {
-        const url = capitulos[siguiente++];
-        try {
-          const resp = await fetch(url, { signal: limite.signal });
-          if (!resp.ok) continue;
-          const { anotaciones, titulos } = extraerGaleria(await resp.text());
-          for (const { ficha, f } of porCapitulo.get(url)) {
-            const i = indiceDeGaleria(f.enlace, anotaciones.length);
-            const titulo = limpiarTituloCorte(titulos[i]);
-            if (!titulo || !anotaciones[i]) continue;
-            aplicarCorte(enlaces, ficha, f, titulo, urlDeAnotacion(anotaciones[i]));
-          }
-        } catch {
-          /* título provisional (RN-13) */
-        }
-      }
-    };
-
     try {
-      await Promise.all(Array.from({ length: Math.min(LIMITE_PARALELO, capitulos.length) }, trabajador));
-    } finally {
-      clearTimeout(temporizador);
-      signal?.removeEventListener("abort", alAbortar);
+      await corregirTitulosDeGaleria(enlaces, signal);
+    } catch {
+      /* título provisional (RN-13) */
     }
+    aplicarSufijosYFichas(enlaces);
   } catch {
     /* nunca rechaza */
   }
   return resultado;
 }
 
-// Cambia el título de la ficha y de su imagen (comparten posición `n`) y le da a la ficha la
-// página de datos del corte real.
-function aplicarCorte(enlaces, ficha, f, titulo, urlDatos) {
-  ficha.texto = `${titulo}.md`;
-  ficha.idArchivo = armarIdFicha({ n: f.n, enlace: f.enlace, titulo, seccion: f.seccion, urlDatos });
-  const foto = enlaces.find((x) => x.idArchivo === `foto:${f.n}`);
-  if (foto) foto.texto = `${titulo}.png`;
+async function corregirTitulosDeGaleria(enlaces, signal) {
+  // Un trabajo por corte de galería, agrupado por la página de capítulo.
+  const porCapitulo = new Map();
+  for (const foto of enlaces) {
+    if (!/^foto:\d+$/.test(foto.idArchivo || "") || !esHistologyGuide(foto.href)) continue;
+    let u;
+    try {
+      u = new URL(foto.href);
+    } catch {
+      continue;
+    }
+    if (!/^\/(galleryview|gallery)\//.test(u.pathname)) continue;
+    const clave = `https://histologyguide.com${u.pathname}`;
+    if (!porCapitulo.has(clave)) porCapitulo.set(clave, []);
+    porCapitulo.get(clave).push(foto);
+  }
+  if (porCapitulo.size === 0) return;
+
+  const limite = new AbortController();
+  const temporizador = setTimeout(() => limite.abort(), TOPE_MS);
+  const alAbortar = () => limite.abort();
+  signal?.addEventListener("abort", alAbortar);
+
+  const capitulos = [...porCapitulo.keys()];
+  let siguiente = 0;
+  const trabajador = async () => {
+    while (siguiente < capitulos.length && !limite.signal.aborted) {
+      const url = capitulos[siguiente++];
+      try {
+        const resp = await fetch(url, { signal: limite.signal });
+        if (!resp.ok) continue;
+        const { anotaciones, titulos } = extraerGaleria(await resp.text());
+        for (const foto of porCapitulo.get(url)) {
+          const i = indiceDeGaleria(foto.href, anotaciones.length);
+          const titulo = limpiarTituloCorte(titulos[i]);
+          if (!titulo || !anotaciones[i]) continue;
+          foto.texto = `${titulo}.png`;
+        }
+      } catch {
+        /* título provisional (RN-13) */
+      }
+    }
+  };
+
+  try {
+    await Promise.all(Array.from({ length: Math.min(LIMITE_PARALELO, capitulos.length) }, trabajador));
+  } finally {
+    clearTimeout(temporizador);
+    signal?.removeEventListener("abort", alAbortar);
+  }
+}
+
+// RN-10: por sección (= tema), en orden de página, los títulos repetidos llevan ` 2`, ` 3`…; luego
+// el id de la ficha de esa sección se reescribe con los títulos finales.
+function aplicarSufijosYFichas(enlaces) {
+  const porTema = new Map();
+  for (const e of enlaces) {
+    if (!/^foto:\d+$/.test(e.idArchivo || "")) continue;
+    if (!porTema.has(e.tema)) porTema.set(e.tema, []);
+    porTema.get(e.tema).push(e);
+  }
+  for (const [tema, fotos] of porTema) {
+    const finales = titulosConSufijo(fotos.map((f) => f.texto.replace(/\.png$/, "")));
+    fotos.forEach((f, i) => {
+      f.texto = `${finales[i]}.png`;
+    });
+    const ficha = enlaces.find((e) => e.tema === tema && String(e.idArchivo || "").startsWith("seccion:"));
+    if (ficha) {
+      ficha.idArchivo = armarIdSeccion({
+        seccion: tema,
+        cortes: fotos.map((f, i) => ({ n: Number(f.idArchivo.slice("foto:".length)), titulo: finales[i] })),
+      });
+    }
+  }
 }
 
 const ScraperSitesHistologia = {

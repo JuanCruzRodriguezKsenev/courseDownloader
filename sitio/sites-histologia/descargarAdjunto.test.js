@@ -4,8 +4,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import DescargarAdjuntoSitesHistologia, { imagenesConEnlace } from "./descargarAdjunto.js";
-import { armarIdFicha } from "./fichaMd.js";
+import DescargarAdjuntoSitesHistologia, { cortesConEnlace, imagenesConEnlace } from "./descargarAdjunto.js";
+import { armarIdSeccion } from "./fichaMd.js";
 
 const fx = (n) => fs.readFileSync(path.join(__dirname, "__fixtures__", n), "utf-8");
 const microHtml = fx("microfotografias.html");
@@ -76,85 +76,110 @@ describe("DescargarAdjuntoSitesHistologia.resolver", () => {
     });
   });
 
-  describe("ficha:<…>", () => {
-    const enlace = "https://histologyguide.com/slideview/MH-109-esophagus/14-slide-1.html?x=20504&y=12614&z=25.000";
-    const idCompleto = armarIdFicha({
-      n: 1,
-      enlace,
-      titulo: "MH 109 Esophagus",
-      seccion: "Tejido epitelial",
-      urlDatos: "https://histologyguide.com/slideview/MH-109-esophagus/14-slide-1.html",
+  describe("cortesConEnlace", () => {
+    it("devuelve src y enlace tal cual, con x,y,z", () => {
+      const cortes = cortesConEnlace(microHtml);
+      expect(cortes).toHaveLength(10);
+      expect(cortes.map((c) => c.src)).toEqual(imagenesConEnlace(microHtml));
+      expect(cortes[0].enlace).toBe("https://histologyguide.com/slideview/MH-109-esophagus/14-slide-1.html");
+      expect(cortes.find((c) => c.enlace.includes("z=25.000")).enlace).toContain("x=20504&y=12614&z=25.000");
     });
+  });
 
-    it("AC-2/AC-3: el .md lleva tejido, tinción, descripción, enlace con x,y,z, la imagen incrustada y la fuente", async () => {
-      globalThis.fetch = vi.fn().mockResolvedValue(respuesta(fx("slideview.html")));
-      const uri = await DescargarAdjuntoSitesHistologia.resolver(idCompleto);
-      expect(uri.startsWith("data:text/markdown;charset=utf-8;base64,")).toBe(true);
-      const md = decodificar(uri);
-      expect(md).toMatch(/^---\ntipo: acceso\nrevisado: \d{4}-\d{2}-\d{2}\nproyecto: Histología\n---\n\n# MH 109 Esophagus\n/);
-      expect(md).toContain("- **Sección:** Tejido epitelial");
+  describe("seccion:<…>", () => {
+    const cortes = cortesConEnlace(microHtml);
+    const idx = (fn) => cortes.findIndex((c) => fn(c.enlace)) + 1;
+    const nSlide = idx((e) => e.includes("/slideview/MH-109-esophagus"));
+    const nZona = idx((e) => e.includes("z=25.000"));
+    const nUdelar = idx((e) => e.includes("microscopiovirtual"));
+    const nGal = idx((e) => e.includes("/galleryview/09-cardiovascular-system.html?page=4"));
+    const nGal2 = idx((e) => e.includes("/galleryview/09-cardiovascular-system.html") && e.includes("page=11"));
+    const id = (...ns) => armarIdSeccion({ seccion: "Tejido epitelial", cortes: ns.map((n) => ({ n, titulo: `Corte ${n}` })) });
+
+    // Cátedra + histologyguide según una tabla url → respuesta.
+    const mock = (tabla, catedra = respuesta(microHtml)) => {
+      globalThis.fetch = vi.fn().mockImplementation((url) => {
+        if (url === URL_LISTADO) return Promise.resolve(catedra);
+        return tabla[url] !== undefined ? Promise.resolve(tabla[url]) : Promise.reject(new Error("Failed to fetch"));
+      });
+    };
+    const SLIDE = "https://histologyguide.com/slideview/MH-109-esophagus/14-slide-1.html";
+
+    it("AC-2/AC-3: un bloque por corte del id, en orden, con enlace x,y,z, datos e imagen incrustada", async () => {
+      mock({ [SLIDE]: respuesta(fx("slideview.html")) });
+      const md = decodificar(await DescargarAdjuntoSitesHistologia.resolver(id(nSlide, nZona)));
+      expect(md).toMatch(/^---\ntipo: acceso\nrevisado: \d{4}-\d{2}-\d{2}\nproyecto: Histología\n---\n\n# Tejido epitelial\n/);
+      expect(md.indexOf(`## Corte ${nSlide}`)).toBeLessThan(md.indexOf(`## Corte ${nZona}`));
+      expect(md).toContain(`- **Alta definición:** ${SLIDE}`);
+      expect(md).toContain("x=20504&y=12614&z=25.000");
       expect(md).toContain("- **Tejido:** Esophagus (human)");
       expect(md).toContain("- **Tinción:** Hematoxylin & Eosin");
-      expect(md).toContain(`- **Alta definición:** ${enlace}`);
-      expect(md).toContain("![[MH 109 Esophagus.png]]");
       expect(md).toContain("The esophagus is a muscular tube");
+      expect(md).toContain(`![[Corte ${nSlide}.png]]`);
+      expect(md).toContain(`![[Corte ${nZona}.png]]`);
       expect(md).toContain("Fuente: Cátedra de Histología, UNLP; Histology Guide (Brelje y Sorenson); uso personal.");
-      expect(globalThis.fetch.mock.calls[0][0]).toBe("https://histologyguide.com/slideview/MH-109-esophagus/14-slide-1.html");
+      expect(globalThis.fetch).toHaveBeenCalledWith(URL_LISTADO, expect.objectContaining({ credentials: "include" }));
     });
 
-    it("AC-4: histologyguide.com no responde → se escribe igual con título y enlace, sin lanzar", async () => {
-      globalThis.fetch = vi.fn().mockRejectedValue(new Error("Failed to fetch"));
-      const md = decodificar(await DescargarAdjuntoSitesHistologia.resolver(idCompleto));
-      expect(md).toContain("# MH 109 Esophagus");
-      expect(md).toContain(`- **Alta definición:** ${enlace}`);
+    it("una galería pide su página de capítulo UNA vez aunque haya dos cortes en ella", async () => {
+      const GV = "https://histologyguide.com/galleryview/09-cardiovascular-system.html";
+      mock({ [GV]: respuesta(fx("galleryview.html")), [SLIDE]: respuesta(fx("slideview.html")) });
+      await DescargarAdjuntoSitesHistologia.resolver(id(nGal, nGal2));
+      const pedidos = globalThis.fetch.mock.calls.map((c) => c[0]);
+      expect(pedidos.filter((u) => u === GV)).toHaveLength(1);
+    });
+
+    it("AC-4: histologyguide.com caído → bloques sin tejido ni tinción, sin lanzar (RN-13)", async () => {
+      mock({});
+      const md = decodificar(await DescargarAdjuntoSitesHistologia.resolver(id(nSlide, nGal)));
+      expect(md).toContain(`## Corte ${nSlide}`);
+      expect(md).toContain(`- **Alta definición:** ${SLIDE}`);
+      expect(md).toContain(`![[Corte ${nGal}.png]]`);
       expect(md).not.toContain("Tejido:");
       expect(md).not.toContain("Tinción:");
     });
 
-    it("histologyguide.com responde con error HTTP → igual, sin datos", async () => {
-      globalThis.fetch = vi.fn().mockResolvedValue(respuesta("", 503));
-      const md = decodificar(await DescargarAdjuntoSitesHistologia.resolver(idCompleto));
-      expect(md).toContain("![[MH 109 Esophagus.png]]");
+    it("AC-10: un host ajeno no se consulta nunca (RN-14)", async () => {
+      mock({});
+      const md = decodificar(await DescargarAdjuntoSitesHistologia.resolver(id(nUdelar)));
+      expect(globalThis.fetch.mock.calls.map((c) => c[0])).toEqual([URL_LISTADO]);
+      expect(md).toContain("microscopiovirtual.fmed.edu.uy");
       expect(md).not.toContain("Tejido:");
     });
 
-    it("AC-10: un host ajeno no se consulta nunca (sin permiso, RN-14)", async () => {
-      globalThis.fetch = vi.fn();
-      const id = armarIdFicha({
-        n: 4,
-        enlace: "https://microscopiovirtual.fmed.edu.uy/microscopio/cerebrocoronal_nissl.htm?x=9996&y=9315&z=11",
-        titulo: "cerebrocoronal_nissl",
-        seccion: "Tejido conectivo especializados",
-        urlDatos: "https://microscopiovirtual.fmed.edu.uy/otra",
-      });
-      const md = decodificar(await DescargarAdjuntoSitesHistologia.resolver(id));
-      expect(globalThis.fetch).not.toHaveBeenCalled();
-      expect(md).toContain("# cerebrocoronal_nissl");
-      expect(md).toContain("x=9996&y=9315&z=11");
-      expect(md).not.toContain("Tejido:");
+    it("la página de la cátedra en 403 → bloqueo; en 500 → rechazo; caída de red sin tipo", async () => {
+      mock({}, respuesta("", 403));
+      await expect(DescargarAdjuntoSitesHistologia.resolver(id(1))).rejects.toMatchObject({ tipoPortal: "bloqueo" });
+      mock({}, respuesta("", 500));
+      await expect(DescargarAdjuntoSitesHistologia.resolver(id(1))).rejects.toMatchObject({ tipoPortal: "rechazo" });
+      globalThis.fetch = vi.fn().mockRejectedValue(new Error("Failed to fetch"));
+      const e = await DescargarAdjuntoSitesHistologia.resolver(id(1)).catch((x) => x);
+      expect(e.tipoPortal).toBeUndefined();
     });
 
-    it("sin página de datos (galería sin resolver) no pide nada", async () => {
-      globalThis.fetch = vi.fn();
-      const id = armarIdFicha({ n: 2, enlace: "https://histologyguide.com/gallery/11-skin.html?p=1&q=2", titulo: "Tegumento 2", seccion: "Tegumento", urlDatos: "" });
-      const md = decodificar(await DescargarAdjuntoSitesHistologia.resolver(id));
-      expect(globalThis.fetch).not.toHaveBeenCalled();
-      expect(md).toContain("# Tegumento 2");
+    it("una posición que ya no existe sale sin enlace; si no existe ninguna, rechazo", async () => {
+      mock({ [SLIDE]: respuesta(fx("slideview.html")) });
+      const md = decodificar(await DescargarAdjuntoSitesHistologia.resolver(id(nSlide, 99)));
+      const bloque = md.split("## Corte 99")[1];
+      expect(bloque).toContain("![[Corte 99.png]]");
+      expect(bloque).not.toContain("Alta definición");
+      await expect(DescargarAdjuntoSitesHistologia.resolver(id(98, 99))).rejects.toMatchObject({ tipoPortal: "rechazo" });
     });
 
-    it("el texto del sitio entra como texto plano: sin etiquetas (NFR-3)", async () => {
-      const hostil = fx("slideview.html").replace("<h2>Esophagus</h2>", "<h2>x</h2>").replace(
+    it("NFR-3: el texto del sitio entra como texto plano, sin etiquetas", async () => {
+      const hostil = fx("slideview.html").replace(
         "The esophagus is a muscular tube through which food passes from the pharynx to the stomach.",
         "Hola <img src=x onerror=alert(1)><script>alert(2)</script> mundo"
       );
-      globalThis.fetch = vi.fn().mockResolvedValue(respuesta(hostil));
-      const md = decodificar(await DescargarAdjuntoSitesHistologia.resolver(idCompleto));
+      mock({ [SLIDE]: respuesta(hostil) });
+      const md = decodificar(await DescargarAdjuntoSitesHistologia.resolver(id(nSlide)));
       expect(md).toContain("Hola mundo");
       expect(md).not.toMatch(/<img|<script|onerror/i);
     });
 
-    it("un id de ficha ilegible es rechazo", async () => {
-      await expect(DescargarAdjuntoSitesHistologia.resolver("ficha:1:a")).rejects.toMatchObject({ tipoPortal: "rechazo" });
+    it("un id ilegible es rechazo, y un `ficha:` viejo cae en prefijo no soportado (rechazo)", async () => {
+      await expect(DescargarAdjuntoSitesHistologia.resolver("seccion:S:1")).rejects.toMatchObject({ tipoPortal: "rechazo" });
+      await expect(DescargarAdjuntoSitesHistologia.resolver("ficha:1:a:b:c:d")).rejects.toMatchObject({ tipoPortal: "rechazo" });
     });
   });
 
