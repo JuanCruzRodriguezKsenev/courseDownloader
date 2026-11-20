@@ -1,6 +1,11 @@
 /**
- * ADAPTADOR DE SITIO — HISTOLOGÍA UNLP: NÚCLEO PURO DE LA FICHA (V1.1.0)
+ * ADAPTADOR DE SITIO — HISTOLOGÍA UNLP: NÚCLEO PURO DE LA FICHA (V1.2.0)
  * ==========================================================================
+ * CHANGELOG v1.2.0:
+ * - [HISTOLOGÍA UNLP] Plan 44: la descripción es el panel completo (RN-6): `panelAMarkdown` conserva
+ *   listas anidadas y subtítulos, y `extraerDatosSlideview` ya no corta en el primer `<ul`. Entidades
+ *   nuevas (`&micro;`, `&copy;`…). Entran `nombreSeguro` (nombres literales del sitio, mismo conjunto de
+ *   caracteres que `sanitizarNombreArchivo` del backend), `carpetaDeSeccion` y las constantes de carpeta.
  * CHANGELOG v1.1.0:
  * - [HISTOLOGÍA UNLP] Plan 43: una ficha por SECCIÓN, no por corte. Entran `titulosConSufijo`
  *   (RN-10), `armarIdSeccion`/`leerIdSeccion` y `armarSeccionMd`; salen `armarFichaMd`,
@@ -19,7 +24,31 @@
 export const FUENTE_FICHA =
   "Cátedra de Histología, UNLP; Histology Guide (Brelje y Sorenson); uso personal.";
 
-const ENTIDADES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+const ENTIDADES = {
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ",
+  micro: "µ", copy: "©", deg: "°", times: "×", ndash: "–", mdash: "—", plusmn: "±", hellip: "…",
+  lsquo: "‘", rsquo: "’", ldquo: "“", rdquo: "”",
+};
+
+export const CARPETA_MICROFOTOGRAFIAS = "Microfotografías";
+export const SUBCARPETA_IMAGENES = "imágenes";
+
+/**
+ * Nombre apto para disco, sin sorpresas en el backend: lo que `sanitizarNombreArchivo`
+ * (`backend/utils.js`) dejaría pasar, y el resto se vuelve espacio (colapsado y recortado).
+ * El conjunto de caracteres tiene que ser EXACTAMENTE el de ese archivo.
+ */
+export function nombreSeguro(t) {
+  return String(t ?? "")
+    .replace(/[^a-zA-Z0-9 _\-().áéíóúÁÉÍÓÚñÑ]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Carpeta de una sección, relativa a la materia: `Microfotografías/01 Tejido epitelial`. */
+export function carpetaDeSeccion(n, seccion) {
+  return `${CARPETA_MICROFOTOGRAFIAS}/${String(n).padStart(2, "0")} ${seccion}`;
+}
 
 export function decodificarEntidades(texto) {
   return String(texto ?? "").replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (todo, ent) => {
@@ -45,8 +74,77 @@ export function textoPlano(html) {
 }
 
 /**
+ * Panel descriptivo del visor (HTML) → Markdown, sin DOM (corre en el service worker). Tokeniza las
+ * etiquetas en orden y lleva una pila de listas: `<p>` es un párrafo, `<h3>/<h4>` una línea en negrita
+ * sin el `:` final, y cada `<li>` una línea `- ` con un tabulador por nivel de anidación. Todo lo demás
+ * (`button`, `a`, `span`) se quita sin agregar espacios. NFR-3: sale texto plano, nunca HTML.
+ */
+export function panelAMarkdown(html) {
+  const bloques = [];
+  const listas = []; // { ordenada }
+  let lineasLista = [];
+  let buf = "";
+  let titulo = false;
+
+  const limpio = () => buf.replace(/\s+/g, " ").trim();
+  const vaciarItem = () => {
+    const t = limpio();
+    buf = "";
+    if (!t || listas.length === 0) return;
+    const marca = listas[listas.length - 1].ordenada ? "1. " : "- ";
+    lineasLista.push(`${"\t".repeat(listas.length - 1)}${marca}${t}`);
+  };
+  const vaciarBloque = () => {
+    const t = limpio();
+    buf = "";
+    if (!t) return;
+    bloques.push(titulo ? `**${t.replace(/:\s*(\*\*)?$/, "$1")}**` : t);
+  };
+
+  const partes = String(html ?? "").split(/(<[^>]*>)/);
+  for (const parte of partes) {
+    const et = /^<(\/?)([a-z0-9]+)/i.exec(parte);
+    if (!et) {
+      if (!parte.startsWith("<")) buf += decodificarEntidades(parte);
+      continue;
+    }
+    const cierre = et[1] === "/";
+    const nombre = et[2].toLowerCase();
+    if (nombre === "p" || nombre === "h3" || nombre === "h4") {
+      if (listas.length === 0) {
+        vaciarBloque();
+        titulo = !cierre && nombre !== "p";
+      }
+    } else if (nombre === "ul" || nombre === "ol") {
+      if (!cierre) {
+        if (listas.length === 0) vaciarBloque();
+        else vaciarItem();
+        listas.push({ ordenada: nombre === "ol" });
+      } else {
+        vaciarItem();
+        listas.pop();
+        if (listas.length === 0 && lineasLista.length > 0) {
+          bloques.push(lineasLista.join("\n"));
+          lineasLista = [];
+        }
+      }
+    } else if (nombre === "li") {
+      vaciarItem();
+    } else if (nombre === "strong" || nombre === "b") {
+      buf += "**";
+    } else if (nombre === "em" || nombre === "i") {
+      buf += "*";
+    } else if (nombre === "br") {
+      buf += " ";
+    }
+  }
+  vaciarBloque();
+  return bloques.join("\n\n");
+}
+
+/**
  * Datos del corte desde el HTML de su página `slideview`: nombre, tejido, tinción y la
- * descripción (el `<h2>` y los `<p>` del visor, hasta la lista de estructuras). Cada campo
+ * descripción (el panel `page-1` del visor, completo, vía `panelAMarkdown`). Cada campo
  * que no se encuentra queda en "" (RN-7: la ficha se escribe igual).
  */
 export function extraerDatosSlideview(html) {
@@ -61,15 +159,14 @@ export function extraerDatosSlideview(html) {
   const h1 = /<h1[^>]*>([\s\S]*?)<\/h1>/i.exec(h);
 
   let descripcion = "";
-  const pagina = /<div id="page-1"[^>]*>([\s\S]*?)(?=<ul[\s>]|<div id="page-2"|$)/i.exec(h);
+  const pagina = /<div id="page-1"[^>]*>([\s\S]*?)(?=<div id="page-2"|<footer|$)/i.exec(h);
   if (pagina) {
-    const parrafos = [];
-    const sinTitulo = pagina[1].replace(/<h2>[\s\S]*?<\/h2>/i, "");
-    for (const m of sinTitulo.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)) {
-      const p = textoPlano(m[1]);
-      if (p) parrafos.push(p);
-    }
-    descripcion = parrafos.join("\n\n");
+    const panel = pagina[1]
+      .replace(/<div class="TCB-carousel-show(?:Single|Multi)Page">[\s\S]*?<\/div>/gi, "")
+      .replace(/<script[\s\S]*?<\/script>/gi, "")
+      .replace(/<input[^>]*>/gi, "")
+      .replace(/<h2[^>]*>[\s\S]*?<\/h2>/i, "");
+    descripcion = panelAMarkdown(panel);
   }
 
   return {
