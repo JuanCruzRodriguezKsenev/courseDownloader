@@ -36,5 +36,6 @@
 - [Descargas sólo en prueba](feedback_descargas_solo_en_prueba.md) — backend de prueba con HOME=home-prueba; nunca la Bóveda real
 - [Bóveda: sólo lo del proyecto](feedback_boveda_solo_lo_del_proyecto.md) — nunca git add -A en ~/Boveda; commitear rutas del proyecto
 - [Plan 39 última descarga](project_ultima_descarga_plan39.md) — cerrado 2026-10-14; encargo a bibliotecario; config restaurada; lección del índice copiado
-- [Plan 41/43/44 Histología UNLP](project_histologia_unlp_plan41.md) — 44 ejecutado y verificado 2026-11-19; falta §9 de Juan y merge
+- [Plan 41/43/44 Histología UNLP](project_histologia_unlp_plan41.md) — 44 mergeado local 6349b42 y probado OK 2026-11-20; falta AC-9 y push
 - [Radio de impacto de portal](feedback_radio_impacto_portal.md) — planes de sitio/: listar inyeccion.test.js y registro.test.ts
+- [Recargar el SW](feedback_recargar_service_worker.md) — popup nuevo y SW viejo tras un build: pedir ↻ explícito; backend viejo ocupa el 3001
